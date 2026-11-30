@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Talco City</title>
+<meta name="description" content="Jeu d'action en ville ouverte : conduite, missions et courses-poursuites.">
+<meta name="theme-color" content="#160c3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="loading">Construction de la ville…</div>
+
+<div id="hud">
+  <div id="mission" class="glass"><b id="objective"></b><span id="info"></span><span id="timer"></span></div>
+  <div id="topright"><canvas id="map" width="300" height="300" data-tap="map"></canvas><div id="money"></div><div id="stars"></div><div class="bar"><i id="bust"></i></div></div>
+  <div id="toast" class="glass"></div>
+  <div id="dash" class="glass"><span id="speed">0</span><small>km/h</small><div class="bar"><i id="nitro"></i></div></div>
+  <div id="tools"><button data-tap="pause" aria-label="Pause">⏸</button><button data-tap="cam" aria-label="Caméra">🎥</button><button data-tap="radio" aria-label="Radio">📻</button><button data-tap="reset" class="carOnly" aria-label="Replacer la voiture">↺</button></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <button id="bUse" data-tap="use" aria-label="Monter ou descendre">🚗</button>
+    <button id="bJump" class="footOnly" data-tap="jump">⤒<small>Saut</small></button>
+    <button id="bRun" class="footOnly" data-hold="boost">🏃<small>Courir</small></button>
+    <button id="bGas" class="carOnly" data-hold="gas">▲<small>Gaz</small></button>
+    <button id="bRev" class="carOnly" data-hold="rev">▼<small>Frein</small></button>
+    <button id="bBrake" class="carOnly" data-hold="brake">🅿️<small>Drift</small></button>
+    <button id="bBoost" class="carOnly" data-hold="boost">🔥<small>Nitro</small></button>
+    <button id="bHorn" class="carOnly" data-tap="horn">📣</button>
+  </div>
+</div>
+
+<section class="screen" id="menu">
+  <h1>TALCO<span>CITY</span></h1>
+  <p class="sub">Roule. Explore. Échappe-toi.</p>
+  <button class="primary" id="btnPlay">▶ Missions</button>
+  <button id="btnFree">🌆 Mode libre</button>
+  <button id="btnGarage">🔧 Garage</button>
+  <button id="btnOptions">⚙️ Options et commandes</button>
+  <button id="install" hidden>📲 Installer le jeu</button>
+  <p class="sub">Portefeuille : <b id="wallet">0</b> $</p>
+</section>
+<section class="screen" id="levels" hidden><h2>Missions</h2><div class="grid" id="levelList"></div><button data-back>← Retour</button></section>
+<section class="screen" id="garage" hidden><h2>Garage</h2><p class="sub"><b id="wallet2">0</b> $ disponibles</p><div class="grid" id="carList"></div><button data-back>← Retour</button></section>
+<section class="screen" id="options" hidden>
+  <h2>Options</h2>
+  <label>Musique <input type="range" id="music" min="0" max="1" step=".05"></label>
+  <label>Effets <input type="range" id="fx" min="0" max="1" step=".05"></label>
+  <label>Haute qualité (ombres) <input type="checkbox" id="hq"></label>
+  <button id="full">⛶ Plein écran</button>
+  <div class="help glass"><b>Clavier</b><br>ZQSD / flèches : bouger · E : monter/descendre<br>Espace : saut / frein à main · Maj : courir / nitro<br>C : caméra · M : carte · N : radio · H : klaxon<br>R : replacer · Échap : pause<br><b>Manette</b> et <b>tactile</b> pris en charge.</div>
+  <button id="erase">🗑 Effacer la progression</button>
+  <button data-back>← Retour</button>
+</section>
+<section class="screen" id="pause" hidden><h2>Pause</h2><button class="primary" id="resume">Reprendre</button><button id="restart">Recommencer</button><button data-back>Menu principal</button></section>
+<section class="screen" id="end" hidden><h2 id="endTitle"></h2><div id="endBody"></div><button class="primary" id="next">Niveau suivant →</button><button id="retry">Rejouer</button><button data-back>Menu principal</button></section>
+
+<script>
+addEventListener('error', () => { const l = document.getElementById('loading'); if (l) l.textContent = 'Le jeu n’a pas pu démarrer. Utilise un navigateur récent avec la 3D activée, via un serveur web (GitHub Pages).'; }, true);
+if (location.protocol === 'file:') document.getElementById('loading').textContent = 'Ouvre le jeu via GitHub Pages ou un serveur local : le double-clic ne suffit pas.';
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
