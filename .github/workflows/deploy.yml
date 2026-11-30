@@ -1,0 +1,59 @@
+name: Dézipper et publier
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dézipper et afficher les dossiers
+        run: |
+          zip=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+          if [ -n "$zip" ]; then
+            tmp=$(mktemp -d)
+            unzip -q "$zip" -d "$tmp"
+            index=$(find "$tmp" -name index.html -not -path '*/__MACOSX/*' | head -n 1)
+            if [ -z "$index" ]; then echo "index.html introuvable dans le zip"; exit 1; fi
+            src=$(dirname "$index")
+            rm -rf "$src/.github" "$src/.git"
+            cp -a "$src/." .
+            rm "$zip"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Extraction du zip"
+            git push
+          fi
+          ls -R . | grep -v '^./.git' || true
+
+      - name: Préparer le site
+        run: |
+          test -f index.html || { echo "Aucun index.html à la racine"; exit 1; }
+          mkdir "$RUNNER_TEMP/site"
+          tar --exclude=./.git --exclude=./.github -cf - . | tar -xf - -C "$RUNNER_TEMP/site"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+      - id: pages
+        uses: actions/deploy-pages@v4
