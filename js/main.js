@@ -6,6 +6,7 @@ import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.j
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 import { Sound } from './audio.js';
 import { LEVELS, HEROES } from './missions.js';
 import { initInput, readInput, release, settings } from './input.js';
@@ -30,7 +31,19 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .5, .85);
-composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+composer.addPass(new RenderPass(scene, camera)); // Étalonnage : flou de vitesse, vignette, saturation et teinte jour/nuit
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, night: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed, night; varying vec2 vUv;
+    void main(){ vec2 d = vUv - .5; vec3 c = vec3(0.);
+      for (int i = 0; i < 6; i++) c += texture2D(tDiffuse, vUv - d * speed * float(i) * .012).rgb;
+      c /= 6.; c *= mix(.7, 1., smoothstep(.85, .25, length(d)));
+      float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, 1.12);
+      c *= mix(vec3(1.04, 1., .94), vec3(.92, .98, 1.1), night);
+      gl_FragColor = vec4(c, 1.); }`,
+});
+composer.addPass(bloom); composer.addPass(grade); composer.addPass(new OutputPass());
 let fancy = !LOW, ratio = Math.min(devicePixelRatio, LOW ? 1 : 1.5);
 function applyQuality() {
   renderer.setPixelRatio(ratio);
@@ -508,13 +521,22 @@ const COUNT_CAMS = 4;
 const ctx = $('map').getContext('2d');
 function drawMap() {
   const me = vehicle || player, big = G.bigMap, S = 300, scale = big ? S / (LIMIT * 2 + 20) : 1.5;
-  ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = '#14587d'; ctx.fillRect(0, 0, S, S);
   ctx.save(); ctx.translate(S / 2, S / 2); ctx.scale(scale, scale);
   if (!big) { ctx.rotate(me.cap - Math.PI); ctx.translate(-me.x, -me.z); }
+  const land = LIMIT + 14;
+  ctx.fillStyle = '#3d7a39'; ctx.fillRect(-land, -land, land * 2, land * 2);
+  ctx.fillStyle = '#d9c48f'; ctx.fillRect(-land, 345, land * 2, land - 345);
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 14; ctx.strokeRect(-330, -330, 660, 660);
+  for (let i = -HALF; i <= HALF; i++) { ctx.beginPath(); ctx.moveTo(node(i), -330); ctx.lineTo(node(i), 330); ctx.moveTo(-330, node(i)); ctx.lineTo(330, node(i)); ctx.stroke(); }
   const R = HALF * CELL;
   ctx.fillStyle = '#334155'; ctx.fillRect(-R - 7, -R - 7, R * 2 + 14, R * 2 + 14);
   ctx.fillStyle = '#64748b';
   for (const b of world.blocks) ctx.fillRect(b.x - 25, b.z - 25, 50, 50);
+  for (const l of world.landmarks) {
+    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(l.x, l.z, 5 / scale, 0, 7); ctx.fill();
+    if (big) { ctx.font = `bold ${12 / scale}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(l.name, l.x, l.z - 8 / scale); }
+  }
   const dot = (p, color, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.z, r / scale, 0, 7); ctx.fill(); };
   for (const t of tokens) dot(t.position, '#fde047', 4);
   for (const c of police) dot(c, Math.floor(performance.now() / 200) % 2 ? '#ef4444' : '#3b82f6', 6);
@@ -623,6 +645,8 @@ renderer.setAnimationLoop(() => {
   const speed = Math.abs(vehicle?.speed || 0);
   sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, paused: G.mode !== 'play' });
   beamMat.opacity = (world.nightLevel || 0) * .5;
+  grade.uniforms.speed.value = Math.min(1.5, Math.max(0, (Math.abs(vehicle?.speed || 0) - 25) / 40)) * (vehicle?.boosting ? 1.4 : 1);
+  grade.uniforms.night.value = world.nightLevel || 0;
   bloom.strength = .08 + (world.nightLevel || 0) * .3; bloom.threshold = .94 - (world.nightLevel || 0) * .08;
   if (fancy) composer.render(); else renderer.render(scene, camera);
 });

@@ -2,8 +2,9 @@
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
+import { buildDistricts } from './districts.js';
 
-export const CELL = 64, HALF = 4, ROAD = 14, LIMIT = HALF * CELL + 12;
+export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
 
 let seed = 1234;
@@ -17,7 +18,7 @@ export function mat(color, extra) {
   return matCache.get(key);
 }
 
-function canvasTexture(size, draw, repeat = 1) {
+export function canvasTexture(size, draw, repeat = 1) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c);
@@ -25,7 +26,7 @@ function canvasTexture(size, draw, repeat = 1) {
   t.repeat.set(repeat, repeat); t.anisotropy = 8;
   return t;
 }
-function grain(g, s, base, amount, n) {
+export function grain(g, s, base, amount, n) {
   g.fillStyle = base; g.fillRect(0, 0, s, s);
   for (let i = 0; i < n; i++) {
     g.fillStyle = rnd() < .5 ? `rgba(0,0,0,${rnd() * amount})` : `rgba(255,255,255,${rnd() * amount})`;
@@ -140,7 +141,7 @@ export class World {
     road.receiveShadow = true; this.scene.add(road);
     const sandMap = canvasTexture(256, (g, s) => grain(g, s, '#dcc794', .15, 5000), 60);
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(size + 90, size + 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: sandMap }));
-    sand.position.y = -.08; sand.receiveShadow = true; this.scene.add(sand);
+    sand.position.y = -.08;
     this.sea = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f6f9e, roughness: .08, metalness: .65 }));
     this.sea.position.y = -.6; this.scene.add(this.sea);
 
@@ -283,14 +284,9 @@ export class World {
         } else this.put(mat(0xc0392b), new THREE.CylinderGeometry(.22, .28, .8, 10), x, .6, z);
       }
     }
-    for (let t = -LIMIT; t <= LIMIT; t += 14) for (const e of [-1, 1]) { tree(t + rnd() * 5, e * (LIMIT + 9), true); tree(e * (LIMIT + 9), t + rnd() * 5, true); }
-    // Port au sud-est : conteneurs et grues
-    for (let n = 0; n < 40; n++) this.box(pick(awnings), 7, 2.8, 2.8, LIMIT + 20 + (n % 4) * 8, 1.4 + Math.floor(n / 20) * 2.85, 130 + (n % 20) * 6);
-    for (const z of [150, 210]) {
-      const c = mat(0xe8a317);
-      for (const dz of [-6, 6]) this.box(c, 1.2, 28, 1.2, LIMIT + 54, 14, z + dz, true);
-      this.box(c, 1.4, 1.4, 16, LIMIT + 54, 28, z); this.box(c, 40, 1.2, 1.2, LIMIT + 62, 29, z, true);
-    }
+    
+    this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
+    this.landmarks = this.extra.landmarks;
 
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
@@ -421,6 +417,7 @@ export class World {
     for (const m of this.signMats) m.emissiveIntensity = .35 + night * 1.3;
     this.lampMat.emissiveIntensity = night * 3.5; this.poolMat.opacity = night * .4;
     this.night = day < .5; this.nightLevel = night;
+    this.extra.update(dt, night, focus);
     this.stars.material.opacity = Math.max(0, 1 - day * 2.2) * (this.rain ? 0 : 1); this.stars.position.set(focus.x, 0, focus.z);
     this.drops.visible = this.rain;
     if (this.rain) this.drops.position.set(focus.x, -((performance.now() / 25) % 20), focus.z);

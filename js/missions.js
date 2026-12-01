@@ -45,6 +45,6 @@ export const LEVELS = [
             { type: 'goto', points: [P(2, -3, 32, 8)], car: true, text: 'Va au parking nord' },
             { type: 'collect', points: [P(2, -3, 32, 40)], text: 'Descends et récupère la mallette' },
             { type: 'escape', stars: 4, text: 'Sème la police' },
-            { type: 'goto', points: [P(4, 4)], car: true, text: 'File jusqu’au port, au sud-est' }] },
+            { type: 'goto', points: [{ x: 300, z: 395 }], car: true, text: 'File jusqu’au port, au sud-est' }] },
 ];
 LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });

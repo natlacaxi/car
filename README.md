@@ -21,6 +21,9 @@ Jeu 3D en ville ouverte, installable (PWA), jouable hors ligne.
 
 Après une mise à jour, change `VERSION` dans `sw.js`.
 
+## Version 5
+Carte agrandie (route de ceinture, plage, fête foraine, stade, port, phare, tour radio), vagues, effet de vitesse, voitures garées (`js/districts.js`).
+
 ## Version 4
 Mode « fluide » automatique sur mobile (`js/quality.js`) et mises à jour fiables de l’application installée.
 
