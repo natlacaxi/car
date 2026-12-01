@@ -1,6 +1,7 @@
 // Génération de la ville, collisions, ciel, cycle jour/nuit et météo
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
+import { LOW } from './quality.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, LIMIT = HALF * CELL + 12;
 export const node = i => i * CELL;
@@ -298,12 +299,12 @@ export class World {
     };
     instance(new THREE.CylinderGeometry(.22, .36, 4, 8).translate(0, 2, 0), mat(0x6b4a2f), trunks, (o, [x, z]) => o.position.set(x, 0, z));
     const balls = [[0, 0, 0, 1.9], [1.3, -.4, .4, 1.3], [-1.2, -.2, -.5, 1.4], [.2, 1.2, -.3, 1.3], [-.3, -.3, 1.2, 1.2]]
-      .map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y + 5.2, z));
+      .map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, LOW ? 0 : 1).translate(x, y + 5.2, z));
     instance(mergeGeometries(balls), mat(0x3c7d34, { flatShading: true, roughness: 1 }), crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
     const trunk = [], fronds = [];
     for (let i = 0; i < 7; i++) trunk.push(new THREE.CylinderGeometry(.2 + (6 - i) * .025, .24 + (6 - i) * .025, 1.15, 8).translate(Math.pow(i / 7, 2) * .9, i * 1.1 + .55, 0));
     for (let i = 0; i < 9; i++) {
-      const g = new THREE.PlaneGeometry(4.2, 1.1, 8, 2), p = g.attributes.position;
+      const g = new THREE.PlaneGeometry(4.2, 1.1, LOW ? 4 : 8, 2), p = g.attributes.position;
       for (let v = 0; v < p.count; v++) {
         const t = (p.getX(v) + 2.1) / 4.2, y = p.getY(v) * Math.sin(Math.PI * Math.min(.95, t + .06));
         p.setXYZ(v, t * 4.2, Math.sin(t * 2.6) * 1.1 - t * t * .9 - Math.abs(y) * .5, y);
@@ -351,7 +352,7 @@ export class World {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < ${LOW ? 3 : 5}; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
         void main(){ vec3 d = normalize(v); float h = max(d.y, 0.0);
           vec3 c = mix(horizon, top, pow(h, 0.55)); float s = max(dot(d, sunDir), 0.0);
           c += sunColor * (pow(s, 800.0) * 4.0 + pow(s, 12.0) * 0.28);
@@ -402,7 +403,7 @@ export class World {
     u.sunDir.value.set(Math.cos(angle), Math.max(.05, Math.sin(angle)), .45).normalize();
     u.sunColor.value.set(0xfff0cc).lerp(new THREE.Color(0xff7a30), dusk).multiplyScalar(day * (this.rain ? .1 : 1));
     this.scene.fog.color.copy(u.horizon.value);
-    this.scene.fog.far = this.rain ? 260 : 520; this.scene.fog.near = this.rain ? 40 : 140;
+    this.scene.fog.far = LOW ? (this.rain ? 180 : 300) : (this.rain ? 260 : 520); this.scene.fog.near = this.rain ? 40 : LOW ? 90 : 140;
     this.dome.position.set(focus.x, 0, focus.z);
     u.drift.value = (u.drift.value + dt * .006) % 100; u.cover.value = this.rain ? .85 : .5;
     u.cloud.value.set(0x20264a).lerp(new THREE.Color(0xffffff), day).lerp(new THREE.Color(0xffa07a), dusk * .7);
@@ -426,7 +427,8 @@ export class World {
     this.roadMat.roughness = this.rain ? .18 : .85; this.roadMat.metalness = this.rain ? .45 : .05;
     this.sea.position.y = -.6 + Math.sin(performance.now() / 900) * .12;
     // Les reflets sont recalculés seulement quand la lumière change nettement
-    const key = Math.round(this.time * 2) + (this.rain ? 'r' : '');
+    // (calcul coûteux : toutes les 2 à 4 heures de jeu au lieu d'à chaque demi-heure)
+    const key = Math.floor(this.time / (LOW ? 4 : 2)) + (this.rain ? 'r' : '');
     if (key !== this.envKey) {
       this.envKey = key;
       const old = this.env;

@@ -10,18 +10,19 @@ import { Sound } from './audio.js';
 import { LEVELS, HEROES } from './missions.js';
 import { initInput, readInput, release, settings } from './input.js';
 import { Stunts } from './stunts.js';
+import { LOW, choice, setQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /* ---------- Sauvegarde ---------- */
-const DEFAULT = { money: 0, unlocked: 1, stars: [], cars: ['citadine'], car: 'citadine', music: .5, fx: .8, assist: true, arrows: true, autoGas: false, hq: !matchMedia('(pointer: coarse)').matches };
+const DEFAULT = { money: 0, unlocked: 1, stars: [], cars: ['citadine'], car: 'citadine', music: .5, fx: .8, assist: true, arrows: true, autoGas: false };
 let save = { ...DEFAULT };
 try { save = { ...DEFAULT, ...JSON.parse(localStorage.getItem('talco-city') || '{}') }; } catch {}
 const persist = () => { try { localStorage.setItem('talco-city', JSON.stringify(save)); } catch {} };
 
 /* ---------- Scène ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 1400);
@@ -30,15 +31,29 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .5, .85);
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+let fancy = !LOW, ratio = Math.min(devicePixelRatio, LOW ? 1 : 1.5);
 function applyQuality() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, save.hq ? 1.75 : 1));
-  renderer.shadowMap.enabled = save.hq;
+  renderer.setPixelRatio(ratio);
+  renderer.shadowMap.enabled = fancy;
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  document.body.classList.toggle('low', !fancy);
   resize();
+}
+// Ajuste la netteté à la puissance de l'appareil, d'après la durée moyenne des images
+let frames = 0, spent = 0;
+function adapt(raw) {
+  if (raw > .5) return; // retour d'arrière-plan
+  frames++; spent += raw;
+  if (spent < 3) return;
+  const average = spent / frames; frames = spent = 0;
+  if (average > .029) {
+    if (fancy) { fancy = false; ratio = Math.min(ratio, 1); applyQuality(); }
+    else if (ratio > .6) { ratio = Math.max(.6, ratio - .15); applyQuality(); }
+  } else if (average < .018 && LOW && ratio < Math.min(devicePixelRatio, 1.25)) { ratio += .1; applyQuality(); }
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+  if (fancy) { composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight); }
 }
 addEventListener('resize', resize);
 
@@ -56,10 +71,10 @@ function setHero(i) {
 }
 let myCar = null, vehicle = null;
 const traffic = [], police = [];
-const walkers = Array.from({ length: 40 }, (_, i) => new Walker(scene, world.blocks[(i * 7) % world.blocks.length]));
+const walkers = Array.from({ length: LOW ? 14 : 32 }, (_, i) => new Walker(scene, world.blocks[(i * 7) % world.blocks.length]));
 function spawnTraffic() {
   const types = ['citadine', 'taxi', 'pickup', 'sport', 'citadine'], colors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x111827, 0x14b8a6, 0xf97316];
-  while (traffic.length < 22) {
+  while (traffic.length < (LOW ? 12 : 20)) {
     const route = new Route(), type = types[traffic.length % types.length];
     if (dist(route.start, player) < 40) continue;
     const car = new Car(scene, type, route.start.x, route.start.z, route.cap, type === 'taxi' ? undefined : colors[Math.floor(rnd() * colors.length)]);
@@ -245,7 +260,7 @@ function walk(dt, ctl) {
 function updateTraffic(dt) {
   const me = vehicle || player;
   for (const c of traffic) {
-    c.group.visible = dist(c, me) < 230;
+    c.group.visible = dist(c, me) < (LOW ? 140 : 230);
     if (c.tumble(dt, world)) { c.sync(dt); continue; }
     if (c.recover) rejoin(c);
     const fx = Math.sin(c.cap), fz = Math.cos(c.cap);
@@ -586,7 +601,7 @@ function step(dt) {
   if (stunts.update(dt, vehicle, vehicle || player)) { sound.thud(); G.shake = Math.max(G.shake, .12); }
   if (G.mode !== 'play') return;
   for (const w of walkers) {
-    w.group.visible = dist(w, vehicle || player) < 110;
+    w.group.visible = dist(w, vehicle || player) < (LOW ? 60 : 110);
     if (!w.update(dt, vehicle)) continue;
     sound.yelp();
     if (G.level === null && Math.abs(vehicle.speed) > 15) setWanted(Math.max(G.wanted, 1));
@@ -594,24 +609,22 @@ function step(dt) {
   updateMission(dt);
 }
 const clock = new THREE.Clock();
-let slowTime = 0;
+let mapTimer = 0;
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), .05), playing = G.mode === 'play';
+  const raw = clock.getDelta(), dt = Math.min(raw, .066), playing = G.mode === 'play';
+  if (playing) adapt(raw);
   if (playing) step(dt);
   else if (G.mode === 'menu') for (const w of walkers) w.update(dt);
   else if (G.mode === 'pause' && readInput(false).pressed.has('pause')) resume();
   const focus = G.mode === 'menu' ? { x: 0, z: 0 } : (vehicle || player);
   if (G.mode !== 'pause') { world.update(dt, focus); particles.update(dt); beacon.rotation.y += dt; ring.scale.setScalar(1 + Math.sin(performance.now() / 200) * .08); }
   updateCamera(dt);
-  if (G.mode !== 'menu') { updateHud(); drawMap(); }
+  if (G.mode !== 'menu') { updateHud(); if ((mapTimer -= dt) <= 0) { drawMap(); mapTimer = LOW ? .12 : .05; } }
   const speed = Math.abs(vehicle?.speed || 0);
   sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, paused: G.mode !== 'play' });
   beamMat.opacity = (world.nightLevel || 0) * .5;
   bloom.strength = .08 + (world.nightLevel || 0) * .3; bloom.threshold = .94 - (world.nightLevel || 0) * .08;
-  if (save.hq) composer.render(); else renderer.render(scene, camera);
-  // Appareil trop lent : on coupe les effets pour garder une conduite fluide
-  slowTime = save.hq && playing && dt > .042 ? slowTime + dt : 0;
-  if (slowTime > 6) { save.hq = false; $('hq').checked = false; persist(); applyQuality(); toast('Qualité réduite pour garder la fluidité'); }
+  if (fancy) composer.render(); else renderer.render(scene, camera);
 });
 
 /* ---------- Menus ---------- */
@@ -653,14 +666,19 @@ for (const b of document.querySelectorAll('[data-back]')) b.onclick = menu;
 $('resume').onclick = resume; $('restart').onclick = $('retry').onclick = () => start(G.level);
 $('next').onclick = () => start(G.level + 1);
 for (const id of ['music', 'fx']) { $(id).value = save[id]; $(id).oninput = e => { sound.init(); save[id] = sound.vol[id] = +e.target.value; sound.setVolumes(); persist(); }; }
-$('hq').checked = save.hq; $('hq').onchange = e => { save.hq = e.target.checked; persist(); applyQuality(); };
+$('quality').value = choice; $('quality').onchange = e => setQuality(e.target.value);
 $('erase').onclick = () => { if (confirm('Effacer toute la progression ?')) { save = { ...DEFAULT }; persist(); location.reload(); } };
 $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.ctx?.suspend(); } else sound.ctx?.resume(); });
 let installEvent;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; $('install').hidden = false; });
 $('install').onclick = async () => { await installEvent?.prompt(); $('install').hidden = true; };
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Quand une nouvelle version prend la main, la page se recharge (jamais en pleine partie)
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && G.mode === 'menu') location.reload(); });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
 
 for (const id of ['assist', 'arrows', 'autoGas']) {
   $(id).checked = save[id];
@@ -670,4 +688,4 @@ settings.autoGas = save.autoGas; settings.touch = matchMedia('(pointer: coarse)'
 initInput(); applyQuality(); menu();
 $('loading').remove();
 // Accès pour les tests automatiques
-window.__game = { G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };
+window.__game = { renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };

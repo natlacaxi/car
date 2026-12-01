@@ -21,6 +21,9 @@ Jeu 3D en ville ouverte, installable (PWA), jouable hors ligne.
 
 Après une mise à jour, change `VERSION` dans `sw.js`.
 
+## Version 4
+Mode « fluide » automatique sur mobile (`js/quality.js`) et mises à jour fiables de l’application installée.
+
 ## Version 3
 Tremplins et objets renversables (`js/stunts.js`), chocs avec poids, feux tricolores, aide à la conduite, volant tactile, score de dérapage.
 

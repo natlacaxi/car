@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { mat, node, rnd, HALF } from './world.js';
 import { rampAt } from './stunts.js';
+import { LOW } from './quality.js';
 
 // max : m/s · acc : m/s² · grip : accélération latérale maximale · drift : tendance à glisser
 export const MODELS = {
@@ -20,7 +21,7 @@ export const MODELS = {
 
 /* ---------- Carrosseries : un profil dessiné de côté puis extrudé en largeur ---------- */
 function extrude(shape, width, bevel = .09) {
-  return new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 10 })
+  return new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: LOW ? 1 : 3, curveSegments: LOW ? 5 : 10 })
     .rotateY(-Math.PI / 2).translate((width - bevel * 2) / 2, 0, 0);
 }
 function boxAt(w, h, d, x, y, z) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); }
@@ -78,11 +79,11 @@ function carShape(type) {
   const out = { paint: merge(paint), glass: merge([extrude(glass, w * .82, .05)]), dark: merge(dark), chrome: merge(chrome), heads: merge(heads), tails: merge(tails), mid, top, wz };
   shapes.set(type, out); return out;
 }
-const tireGeo = new THREE.LatheGeometry([[.28, -.19], [.4, -.2], [.46, -.14], [.47, 0], [.46, .14], [.4, .2], [.28, .19]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateZ(Math.PI / 2);
+const tireGeo = new THREE.LatheGeometry([[.28, -.19], [.4, -.2], [.46, -.14], [.47, 0], [.46, .14], [.4, .2], [.28, .19]].map(([x, y]) => new THREE.Vector2(x, y)), LOW ? 12 : 24).rotateZ(Math.PI / 2);
 const rimGeo = mergeGeometries([
-  new THREE.TorusGeometry(.28, .035, 8, 24).rotateY(Math.PI / 2).translate(.18, 0, 0),
-  new THREE.TorusGeometry(.28, .035, 8, 24).rotateY(Math.PI / 2).translate(-.18, 0, 0),
-  new THREE.CylinderGeometry(.08, .08, .42, 10).rotateZ(Math.PI / 2),
+  new THREE.TorusGeometry(.28, .035, LOW ? 4 : 8, LOW ? 12 : 24).rotateY(Math.PI / 2).translate(.18, 0, 0),
+  new THREE.TorusGeometry(.28, .035, LOW ? 4 : 8, LOW ? 12 : 24).rotateY(Math.PI / 2).translate(-.18, 0, 0),
+  new THREE.CylinderGeometry(.08, .08, .42, LOW ? 6 : 10).rotateZ(Math.PI / 2),
   ...[0, 1, 2, 3, 4].map(k => new THREE.BoxGeometry(.4, .28, .07).translate(0, .14, 0).rotateX(k * Math.PI * .4)),
 ].map(g => g.toNonIndexed()));
 const shadowTex = (() => {
@@ -102,7 +103,8 @@ const beamGeo = new THREE.PlaneGeometry(8, 16).rotateX(-Math.PI / 2).rotateY(Mat
 const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const paints = new Map();
 function paintMat(color) {
-  if (!paints.has(color)) paints.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: .55, roughness: .32, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 }));
+  if (!paints.has(color)) paints.set(color, LOW ? new THREE.MeshStandardMaterial({ color, metalness: .45, roughness: .3 })
+    : new THREE.MeshPhysicalMaterial({ color, metalness: .55, roughness: .32, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 }));
   return paints.get(color);
 }
 
@@ -348,10 +350,22 @@ export function turnTo(o, target, k) {
 const capsules = new Map();
 function capsule(r, len) {
   const k = r + ':' + len;
-  if (!capsules.has(k)) capsules.set(k, new THREE.CapsuleGeometry(r, len, 4, 10));
+  if (!capsules.has(k)) capsules.set(k, new THREE.CapsuleGeometry(r, len, LOW ? 2 : 4, LOW ? 6 : 10));
   return capsules.get(k);
 }
-const headGeo = new THREE.SphereGeometry(.22, 16, 12), hairGeo = new THREE.SphereGeometry(.235, 16, 8, 0, Math.PI * 2, 0, Math.PI * .55);
+const headGeo = new THREE.SphereGeometry(.22, LOW ? 9 : 16, LOW ? 7 : 12), hairGeo = new THREE.SphereGeometry(.235, LOW ? 9 : 16, LOW ? 5 : 8, 0, Math.PI * 2, 0, Math.PI * .55);
+// Les pièces d'un même membre sont soudées en un seul objet coloré : bien moins d'appels graphiques
+const skinned = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 });
+function weld(parent, parts) {
+  const geos = parts.map(m => {
+    m.updateMatrix();
+    const g = m.geometry.clone().applyMatrix4(m.matrix), c = m.material.color, n = g.attributes.position.count, colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return g.index ? g.toNonIndexed() : g;
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(geos), skinned); mesh.castShadow = true; parent.add(mesh);
+}
 export class Person {
   constructor(scene, shirt, pants = 0x25324a, look = {}) {
     this.x = 0; this.z = 0; this.y = 0; this.cap = 0; this.phase = rnd() * 6;
@@ -360,7 +374,11 @@ export class Person {
     const skin = mat(look.skin ?? [0xf1c7a3, 0xd9a173, 0xa96f47, 0x6f4630][Math.floor(rnd() * 4)], { roughness: .7 });
     const hair = mat(look.hair ?? [0x1c120c, 0x4a2f1b, 0xb98a4a, 0x111111][Math.floor(rnd() * 4)]);
     const top = mat(shirt), legs = mat(pants), shoe = mat(0x15161a);
-    const part = (parent, geo, material, x, y, z) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+    const groups = new Map();
+    const part = (parent, geo, material, x, y, z) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
+      if (!groups.has(parent)) groups.set(parent, []); groups.get(parent).push(m); return m;
+    };
     part(this.rig, capsule(.27, .38), top, 0, 1.34, 0).scale.set(1.12, 1, .72);
     part(this.rig, capsule(.22, .08), legs, 0, .98, 0).scale.set(1.05, 1, .75);
     part(this.rig, capsule(.08, .08), skin, 0, 1.75, 0);
@@ -379,6 +397,7 @@ export class Person {
     };
     this.arms = [-1, 1].map(s => limb(s * .38, 1.6, top, skin, .095, .28, false));
     this.legs = [-1, 1].map(s => limb(s * .15, .96, legs, legs, .125, .34, true));
+    for (const [parent, parts] of groups) weld(parent, parts);
   }
   animate(dt, speed) {
     this.phase += dt * Math.min(speed * 1.45, 15);
