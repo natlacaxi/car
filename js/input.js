@@ -1,13 +1,14 @@
 // Clavier, tactile (joystick + boutons) et manette
 const keys = {}, held = {}, pressed = new Set(), stick = { x: 0, y: 0 };
-const ACTIONS = { KeyE: 'use', KeyF: 'use', KeyC: 'cam', KeyH: 'horn', KeyN: 'radio', KeyR: 'reset', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Space: 'jump' };
+const ACTIONS = { KeyE: 'use', KeyF: 'use', Tab: 'switch', KeyT: 'switch', KeyC: 'cam', KeyH: 'horn', KeyN: 'radio', KeyR: 'reset', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Space: 'jump' };
 
+export const settings = { autoGas: false, touch: false };
 export function initInput() {
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     keys[e.code] = true;
     if (ACTIONS[e.code] && !e.repeat) pressed.add(ACTIONS[e.code]);
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.code === 'Space' || e.code.startsWith('Arrow') || (e.code === 'Tab' && document.body.classList.contains('playing'))) e.preventDefault();
   });
   addEventListener('keyup', e => keys[e.code] = false);
   addEventListener('blur', release);
@@ -44,11 +45,12 @@ export function release() {
 let padPrev = [];
 export function readInput(driving) {
   const k = c => keys[c] ? 1 : 0;
-  let x = (k('ArrowRight') || k('KeyD')) - (k('ArrowLeft') || k('KeyA')) + stick.x;
+  let x = (k('ArrowRight') || k('KeyD')) - (k('ArrowLeft') || k('KeyA')) + stick.x + (held.right ? 1 : 0) - (held.left ? 1 : 0);
   let y = (k('ArrowUp') || k('KeyW')) - (k('ArrowDown') || k('KeyS'));
   // En voiture, au tactile : joystick pour tourner, pédales pour accélérer et freiner
   y += driving ? (held.gas ? 1 : 0) - (held.rev ? 1 : 0) : stick.y;
   let brake = !!(keys.Space || held.brake), boost = !!(keys.ShiftLeft || keys.ShiftRight || held.boost);
+  if (driving && settings.touch && settings.autoGas && !held.rev && !held.brake) y = 1;
   const pad = navigator.getGamepads?.()[0];
   if (pad) {
     const b = i => pad.buttons[i]?.pressed, dz = v => Math.abs(v) > .15 ? v : 0;

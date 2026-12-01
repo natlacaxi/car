@@ -2,6 +2,23 @@
 // Coordonnées : les rues sont tous les 64 m, de -256 à 256.
 const P = (i, k, dx = 0, dz = 0) => ({ x: i * 64 + dx, z: k * 64 + dz });
 
+export const HEROES = [
+  { nom: 'Nina', couleur: '#f472b6', shirt: 0xe0457b, pants: 0x1f2a44, look: { skin: 0xc98e62, hair: 0x24140c, longHair: true } },
+  { nom: 'Sacha', couleur: '#38bdf8', shirt: 0x0e8fc7, pants: 0x2b2b30, look: { skin: 0xe8b891, hair: 0x6b4423 } },
+];
+
+// hero : 0 = Nina, 1 = Sacha. story : liste de [qui parle (0, 1 ou un nom), réplique].
+const STORY = [
+  [0, [[1, 'Nina ! Tu es enfin arrivée. Talco City t’a manqué ?'], [0, 'Pas autant que l’argent. Il est où, ce travail ?'], [1, 'Prends la voiture verte. Je te montre la ville en route.']]],
+  [0, [['Marco', 'Cinq colis, avant que mes clients s’énervent.'], [0, 'Qu’est-ce qu’il y a dedans ?'], ['Marco', 'Des pièces de moteur. Roule, et arrête-toi bien à chaque adresse.']]],
+  [1, [[1, 'J’ai fait tomber la recette dans le parc.'], [0, 'Toute la recette ?'], [1, 'Dix jetons de casino. Je les récupère avant les curieux.']]],
+  [1, [[0, 'Tu fais le taxi, maintenant ?'], [1, 'La nuit, les clients parlent. L’un d’eux connaît le patron du port.']]],
+  [0, [['Vega', 'Tu veux entrer dans le milieu ? Bats-moi.'], [0, 'La violette est à toi ? Profite de la voir de devant, ça ne durera pas.']]],
+  [1, [[0, 'Vega nous a menti. Suis sa berline noire.'], [1, 'Sous cette pluie, je reste à distance. Elle ne me verra pas.']]],
+  [0, [[1, 'C’était un piège ! La police arrive de partout !'], [0, 'Accroche-toi. On les sème et on file à la planque.']]],
+  [0, [[1, 'La mallette est au parking nord. Avec ça, Vega est finie.'], [0, 'Et après ?'], [1, 'Un bateau nous attend au port. Ne le fais pas attendre.']]],
+];
+
 export const LEVELS = [
   { nom: 'Bienvenue à Talco City', desc: 'Monte dans ta voiture puis rejoins les trois repères.', heure: 10, reward: 200, time: 150, par: 60,
     steps: [{ type: 'enter', text: 'Monte dans la voiture (bouton 🚗 ou touche E)' },
@@ -30,3 +47,4 @@ export const LEVELS = [
             { type: 'escape', stars: 4, text: 'Sème la police' },
             { type: 'goto', points: [P(4, 4)], car: true, text: 'File jusqu’au port, au sud-est' }] },
 ];
+LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });

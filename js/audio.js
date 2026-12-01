@@ -73,7 +73,7 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .06);
     const on = driving && !paused;
-    set(this.engine.frequency, 42 + rpm * 105); set(this.engine2.frequency, 21 + rpm * 53);
+    set(this.engine.frequency, 38 + rpm * 150); set(this.engine2.frequency, 19.3 + rpm * 76);
     set(this.engineGain.gain, on ? .05 + rpm * .05 : 0); set(this.engine2Gain.gain, on ? .03 : 0);
     set(this.skid.gain, skid && !paused ? .16 : 0);
     set(this.rainGain.gain, rain && !paused ? .05 : 0);
@@ -81,6 +81,8 @@ export class Sound {
     set(this.sirenGain.gain, s); set(this.siren.frequency, Math.floor(performance.now() / 420) % 2 ? 960 : 720);
   }
   crash(force) { this.burst(.35, 900, Math.min(.8, force / 30)); this.tone(110, .25, 'square', .12, 0, this.fx, 40); }
+  shift() { this.burst(.07, 1600, .22); }
+  thud() { this.burst(.12, 600, .35); this.tone(160, .1, 'triangle', .12, 0, this.fx, 70); }
   horn() { this.tone(370, .4, 'square', .12); this.tone(466, .4, 'square', .12); }
   coin() { this.tone(988, .1, 'square', .12); this.tone(1319, .22, 'square', .12, .08); }
   door() { this.burst(.12, 500, .5); }

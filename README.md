@@ -21,4 +21,10 @@ Jeu 3D en ville ouverte, installable (PWA), jouable hors ligne.
 
 Après une mise à jour, change `VERSION` dans `sw.js`.
 
+## Version 3
+Tremplins et objets renversables (`js/stunts.js`), chocs avec poids, feux tricolores, aide à la conduite, volant tactile, score de dérapage.
+
+## Version 2
+Nouveaux graphismes, nouvelle conduite (boîte automatique, dérapage, dégâts), deux héros et des dialogues (`js/missions.js`).
+
 Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).

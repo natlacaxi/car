@@ -81,3 +81,30 @@ input[type=checkbox] { width: 22px; height: 22px; }
   #bHorn { right: calc(166px + var(--r)); bottom: calc(100px + var(--b)); }
   #dash { top: auto; bottom: calc(10px + var(--b)); left: 50%; transform: translateX(-50%); }
 }
+
+/* V2 : tableau de bord, vitesse et dialogues */
+#rush { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: repeating-conic-gradient(from 0deg, #fff0 0deg 5deg, #ffffff30 5.4deg, #fff0 6deg 11deg); -webkit-mask: radial-gradient(circle, #0000 42%, #000 85%); mask: radial-gradient(circle, #0000 42%, #000 85%); }
+#dash { width: 140px; }
+#dash .bar { margin-top: 3px; background: #ffffff1f; }
+#gear { color: #fde047; font-size: 18px; margin-right: 8px; }
+#rpm { background: linear-gradient(90deg, #22c55e, #facc15, #ef4444) !important; }
+#health { background: #4ade80 !important; }
+#tools #switch { display: block; }
+#tools #switch[hidden], .driving #tools #switch { display: none !important; }
+#dialog { justify-content: flex-end; background: linear-gradient(#0000 40%, #000c); cursor: pointer; }
+#dialog > .speech { margin: 0 0 calc(10px + var(--b)); width: min(640px, 100%); padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.speech b { font-size: 19px; }
+.speech p { font-size: 17px; line-height: 1.5; }
+.speech small { opacity: .6; align-self: flex-end; }
+.card small { color: #f9a8d4; font-size: 12px; }
+
+/* V3 : volant à flèches et score de style */
+#combo { position: fixed; top: 33%; right: calc(14px + var(--r)); font-size: 30px; font-weight: 900; font-style: italic; color: #fde047; text-align: right; text-shadow: 0 3px 0 #000a; pointer-events: none; }
+#combo small { display: block; font-size: 13px; color: #fff; }
+#bLeft, #bRight { display: none !important; }
+@media (pointer: coarse) {
+  .driving.arrows #stick { display: none; }
+  .driving.arrows #bLeft, .driving.arrows #bRight { display: block !important; width: 78px; height: 78px; font-size: 28px; bottom: calc(28px + var(--b)); }
+  .driving.arrows #bLeft { left: calc(14px + var(--l)); }
+  .driving.arrows #bRight { left: calc(102px + var(--l)); }
+}
