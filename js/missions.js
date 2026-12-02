@@ -9,7 +9,7 @@ export const HEROES = [
 
 // hero : 0 = Nina, 1 = Sacha. story : liste de [qui parle (0, 1 ou un nom), réplique].
 const STORY = [
-  [0, [[1, 'Nina ! Tu es enfin arrivée. Talco City t’a manqué ?'], [0, 'Pas autant que l’argent. Il est où, ce travail ?'], [1, 'Prends la voiture verte. Je te montre la ville en route.']]],
+  [0, [[1, 'Nina ! Tu es enfin arrivée. Talco t’a manqué ?'], [0, 'Pas autant que l’argent. Il est où, ce travail ?'], [1, 'Prends la voiture verte. Je te montre la ville en route.']]],
   [0, [['Marco', 'Cinq colis, avant que mes clients s’énervent.'], [0, 'Qu’est-ce qu’il y a dedans ?'], ['Marco', 'Des pièces de moteur. Roule, et arrête-toi bien à chaque adresse.']]],
   [1, [[1, 'J’ai fait tomber la recette dans le parc.'], [0, 'Toute la recette ?'], [1, 'Dix jetons de casino. Je les récupère avant les curieux.']]],
   [1, [[0, 'Tu fais le taxi, maintenant ?'], [1, 'La nuit, les clients parlent. L’un d’eux connaît le patron du port.']]],
@@ -20,7 +20,7 @@ const STORY = [
 ];
 
 export const LEVELS = [
-  { nom: 'Bienvenue à Talco City', desc: 'Monte dans ta voiture puis rejoins les trois repères.', heure: 10, reward: 200, time: 150, par: 60,
+  { nom: 'Bienvenue à Talco', desc: 'Monte dans ta voiture puis rejoins les trois repères.', heure: 10, reward: 200, time: 150, par: 60,
     steps: [{ type: 'enter', text: 'Monte dans la voiture (bouton 🚗 ou touche E)' },
             { type: 'goto', points: [P(0, 2), P(2, 2), P(2, 0)], car: true, text: 'Roule jusqu’au repère' }] },
   { nom: 'Livraison express', desc: 'Cinq colis à livrer avant la fin du temps.', heure: 14, reward: 400, time: 120, par: 70, inCar: true,
