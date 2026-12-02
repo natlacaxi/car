@@ -1,5 +1,5 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v9';
+const VERSION = 'talco-city-v10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './css/style.css',
   './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/audio.js', './js/input.js', './js/missions.js',
   './vendor/three.module.js',

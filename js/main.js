@@ -140,7 +140,7 @@ function start(index) {
   setHero(L?.hero ?? 0); skids.clear(); stunts.reset(); G.drift = 0; $('combo').textContent = '';
   const spawn = L?.spawn ?? L?.start ?? { x: 12, z: 24 };
   const other = heroes[1 - hero]; Object.assign(other, { x: -26, z: -32, y: .2, cap: 0, vy: 0 });
-  Object.assign(player, { x: spawn.x, z: spawn.z, y: 0, vy: 0, cap: Math.PI });
+  Object.assign(player, { x: spawn.x, z: spawn.z, y: 0, vy: 0, cap: Math.PI }); G.footCam = Math.PI;
   const model = L?.car ?? save.car;
   myCar = new Car(scene, model, L?.start?.x ?? 3.5, L?.start?.z ?? 24, L?.start?.cap ?? 0); myCar.nitro = 100;
   if (L?.inCar) { vehicle = myCar; player.group.visible = false; }
@@ -255,7 +255,7 @@ function toggleVehicle() {
       const free = !world.collide(p, .5);
       if (free || side === -1) { player.x = p.x; player.z = p.z; break; }
     }
-    c.vx = c.vz = c.speed = 0; c.braking = false; player.cap = c.cap; player.group.visible = true; vehicle = null;
+    c.vx = c.vz = c.speed = 0; c.braking = false; player.cap = c.cap; G.footCam = c.cap; player.group.visible = true; vehicle = null;
   } else {
     const near = [myCar, G.loot, ...traffic, ...police].filter(c => c && dist(c, player) < 4.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
     if (!near) return toast('Approche-toi d’une voiture');
@@ -274,11 +274,18 @@ function toggleVehicle() {
   sound.door(); G.snapCam = false;
 }
 function walk(dt, ctl) {
-  const run = ctl.boost || Math.hypot(ctl.x, ctl.y) > .95;
-  player.cap -= ctl.x * 3 * dt;
-  const v = ctl.y * (run ? 9 : 4.5);
+  // Déplacement relatif à la caméra : une flèche fait avancer dans son sens, sans avoir à tourner d'abord
+  const mag = Math.min(1, Math.hypot(ctl.x, ctl.y)), run = ctl.boost || mag > .95;
+  const a = G.camAngle ?? player.cap, fx = Math.sin(a), fz = Math.cos(a);
+  const dx = fx * ctl.y - fz * ctl.x, dz = fz * ctl.y + fx * ctl.x;
+  const shooting = ctl.fire || (player.aim || 0) > .2;
+  let face = shooting ? a : mag > .1 ? Math.atan2(dx, dz) : player.cap;
+  const diff = Math.atan2(Math.sin(face - player.cap), Math.cos(face - player.cap));
+  player.cap += diff * (1 - Math.exp(-16 * dt));
+  if (mag > .1 && ctl.y > -.1) G.footCam = player.cap;
+  const v = mag * (run ? 9 : 4.5), n = Math.hypot(dx, dz) || 1;
   const px = player.x, pz = player.z;
-  player.x += Math.sin(player.cap) * v * dt; player.z += Math.cos(player.cap) * v * dt;
+  player.x += dx / n * v * dt; player.z += dz / n * v * dt;
   world.collide(player, .5);
   for (const c of [myCar, G.loot, ...traffic, ...police]) {
     if (!c) continue;
@@ -528,11 +535,11 @@ function updateCamera(dt) {
   const me = vehicle || player;
   const speed = vehicle ? Math.hypot(vehicle.vx, vehicle.vz) : 0;
   // En voiture, la caméra suit en partie la trajectoire : les dérapages se voient
-  let target = me.cap;
+  let target = vehicle ? me.cap : (G.footCam ?? me.cap);
   if (vehicle && speed > 6 && vehicle.speed > 0) { const d = Math.atan2(vehicle.vx, vehicle.vz) - me.cap; target += Math.atan2(Math.sin(d), Math.cos(d)) * .55; }
   if (G.snapCam) G.camAngle = target;
   const diff = Math.atan2(Math.sin(target - G.camAngle), Math.cos(target - G.camAngle));
-  G.camAngle += diff * (1 - Math.exp(-(vehicle ? 5.5 : 7) * dt));
+  G.camAngle += diff * (1 - Math.exp(-(vehicle ? 5.5 : 1.8) * dt));
   const fx = Math.sin(G.camAngle), fz = Math.cos(G.camAngle);
   const portrait = camera.aspect < 1 ? 1.25 : 1;
   const hood = vehicle && G.cam === 3;
