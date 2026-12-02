@@ -3,13 +3,13 @@
 const P = (i, k, dx = 0, dz = 0) => ({ x: i * 64 + dx, z: k * 64 + dz });
 
 export const HEROES = [
-  { nom: 'Nina', couleur: '#f472b6', shirt: 0xe0457b, pants: 0x1f2a44, look: { skin: 0xc98e62, hair: 0x24140c, longHair: true } },
-  { nom: 'Sacha', couleur: '#38bdf8', shirt: 0x0e8fc7, pants: 0x2b2b30, look: { skin: 0xe8b891, hair: 0x6b4423 } },
+  { nom: 'Lucia', couleur: '#f472b6', shirt: 0xe0457b, pants: 0x1f2a44, look: { skin: 0xc98e62, hair: 0x24140c, longHair: true } },
+  { nom: 'Jason', couleur: '#38bdf8', shirt: 0x0e8fc7, pants: 0x2b2b30, look: { skin: 0xe8b891, hair: 0x6b4423 } },
 ];
 
-// hero : 0 = Nina, 1 = Sacha. story : liste de [qui parle (0, 1 ou un nom), réplique].
+// hero : 0 = Lucia, 1 = Jason. story : liste de [qui parle (0, 1 ou un nom), réplique].
 const STORY = [
-  [0, [[1, 'Nina ! Tu es enfin arrivée. Talco t’a manqué ?'], [0, 'Pas autant que l’argent. Il est où, ce travail ?'], [1, 'Prends la voiture verte. Je te montre la ville en route.']]],
+  [0, [[1, 'Lucia ! Tu es enfin arrivée. Talco t’a manqué ?'], [0, 'Pas autant que l’argent. Il est où, ce travail ?'], [1, 'Prends la voiture verte. Je te montre la ville en route.']]],
   [0, [['Marco', 'Cinq colis, avant que mes clients s’énervent.'], [0, 'Qu’est-ce qu’il y a dedans ?'], ['Marco', 'Des pièces de moteur. Roule, et arrête-toi bien à chaque adresse.']]],
   [1, [[1, 'J’ai fait tomber la recette dans le parc.'], [0, 'Toute la recette ?'], [1, 'Dix jetons de casino. Je les récupère avant les curieux.']]],
   [1, [[0, 'Tu fais le taxi, maintenant ?'], [1, 'La nuit, les clients parlent. L’un d’eux connaît le patron du port.']]],
@@ -51,7 +51,7 @@ const O = (x, z) => ({ x, z });
 const pitch = [-8, 0, 8].flatMap(a => [-30, -10, 10, 30].map(b => O(-377 + a, -70 + b)));
 STORY.push(
   [1, [[1, 'Cinq tremplins dans la ville. Si tu retombes sur les roues, tu gagnes.'], [0, 'Et si je retombe sur le toit ?'], [1, 'Alors je prends le volant.']]],
-  [0, [['Roma', 'Six pizzas, Nina. Chaudes. Et sans une bosse sur le pick-up.'], [0, 'Je livre aussi à la plage ?'], ['Roma', 'Surtout à la plage.']]],
+  [0, [['Roma', 'Six pizzas, Lucia. Chaudes. Et sans une bosse sur le pick-up.'], [0, 'Je livre aussi à la plage ?'], ['Roma', 'Surtout à la plage.']]],
   [0, [['Vega', 'Un tour de la route de ceinture. Ta GT contre ma violette.'], [0, 'Prépare-toi à manger de la poussière.']]],
   [1, [[0, 'Il a pris la berline noire, direction le centre.'], [1, 'Sous cette pluie ? Il ne m’échappera pas.']]],
   [0, [[1, 'Le stade est vide ce soir. Les jetons sont sur la pelouse.'], [0, 'On les prend avant le gardien.']]],
@@ -83,7 +83,7 @@ LEVELS.push(
 // V7 : missions « crime » (toujours accessibles). Banque de Talco : centre (96, -32), porte au sud, coffre au fond.
 STORY.push(
   [0, [[1, 'Une GT est garée rue des Lilas. Le propriétaire est au café.'], [0, 'Je l’emprunte, c’est tout.'], [1, 'Emprunter, bien sûr. Ramène-la au garage sans la police.']]],
-  [0, [['Vega', 'Huit passants sur ton chemin, Nina. Fais de la place.'], [0, 'Tu me demandes de rouler vite ?'], ['Vega', 'Je te demande de ne pas freiner.']]],
+  [0, [['Vega', 'Huit passants sur ton chemin, Lucia. Fais de la place.'], [0, 'Tu me demandes de rouler vite ?'], ['Vega', 'Je te demande de ne pas freiner.']]],
   [1, [[0, 'Les agents du port nous cherchent. On les arrête ?'], [1, 'On les dissuade. Tiens-toi à couvert et tire : X ou clic.']]],
   [0, [[1, 'La banque ferme à dix-huit heures. Le coffre met neuf secondes à céder.'], [0, 'Et l’alarme ?'], [1, 'Elle sonne dès qu’on entre. Prends les sacs et pars vite.']]],
   [1, [[0, 'Un fourgon blindé passe en ville ce soir.'], [1, 'Je le coupe, tu ramasses les sacs.']]],
