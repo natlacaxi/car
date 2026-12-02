@@ -127,3 +127,7 @@ select { font: inherit; padding: 6px; border-radius: 8px; }
 @media (pointer: coarse) { #bFire { right: calc(14px + var(--r)); bottom: calc(100px + var(--b)); } }
 
 #bBomb { right: calc(14px + var(--r, 0px)); bottom: calc(190px + var(--b, 0px)); }
+
+#stars { text-shadow: 0 0 6px #000; letter-spacing: 2px; }
+#stars.hot { animation: hot .6s infinite alternate; font-size: 24px; }
+@keyframes hot { from { color: #fde047; } to { color: #ef4444; } }

@@ -239,12 +239,13 @@ function arrest() {
 }
 
 const crime = createCrime({ scene, world, particles, sound, G, getPlayer: () => player, getVehicle: () => vehicle, police, traffic, walkers, setWanted, toast, save, persist, dist });
-const ex = createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer: () => player, damage: n => crime.damagePlayer(n), walkers, setWanted, dist });
+const ex = createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer: () => player, damage: n => crime.damagePlayer(n), walkers, setWanted, dist, giveCar });
 ex.crowds();
+function giveCar(id, x, z, cap) { myCar?.remove(); myCar = new Car(scene, id, x, z, cap); myCar.nitro = 100; }
 function blowCar() {
   const c = vehicle; G.wallHits = 0;
   particles.emit(c.x, 1, c.z, 0xff9b2f, 16, 12, -.4, 1.6); particles.emit(c.x, 1.6, c.z, 0x222222, 12, 6, -.6, 1.8);
-  sound.crash(30); G.shake = .8; crime.damagePlayer(70);
+  sound.crash(30); G.shake = .8; crime.damagePlayer(70); setWanted(Math.max(G.wanted, 2));
   if (G.level !== null) return finish(false, 'Ta voiture a explosé.');
   c.health = 100; c.vx = c.vz = c.speed = 0; vehicle = null; player.group.visible = true;
   player.x = c.x + Math.cos(c.cap) * 2.6; player.z = c.z - Math.sin(c.cap) * 2.6; toast('💥 La voiture a explosé !');
@@ -257,6 +258,13 @@ function die() {
 }
 
 /* ---------- Joueur ---------- */
+const TRACK = 'YTDown.com_YouTube_Media_5dPwBWvmcbQ_Justice-Flower-In-A-Hurricane-ft-Tame-Impala-SZA-King-Gizzard-the-Lizard-Wizard_010_256k.m4a';
+const carTrack = new Audio(encodeURI(TRACK)); carTrack.loop = true; carTrack.preload = 'auto'; let trackOff = false;
+function syncTrack() {
+  const want = !!vehicle && G.mode === 'play' && !trackOff;
+  carTrack.volume = save.music ?? .5; const mv = vehicle && !trackOff ? 0 : save.music; if (sound.vol.music !== mv) { sound.vol.music = mv; sound.setVolumes?.(); }
+  if (want && carTrack.paused) carTrack.play().catch(() => {}); else if (!want && !carTrack.paused) carTrack.pause();
+}
 function toggleVehicle() {
   if (!vehicle && ex.use()) return sound.door();
   if (vehicle) {
@@ -651,6 +659,7 @@ function updateHud() {
     : 'ZQSD / flèches : marcher · Espace : sauter · Maj : courir · X ou clic : tirer · E : monter / voler une voiture · T : héros · C : caméra · M : carte');
   const me = vehicle || player;
   text('money', `${save.money} $`);
+  $('stars').classList.toggle('hot', G.wanted > 0 && G.hidden < 1);
   text('stars', G.wanted ? '★'.repeat(G.wanted) + '☆'.repeat(5 - G.wanted) : '');
   if (G.level !== null) {
     const s = G.L.steps[Math.min(G.step, G.L.steps.length - 1)];
@@ -683,7 +692,7 @@ function step(dt) {
   if (p.has('bomb')) ex.bomb(vehicle || player);
   if (p.has('cam')) G.cam = (G.cam + 1) % COUNT_CAMS;
   if (p.has('map')) { G.bigMap = !G.bigMap; $('map').classList.toggle('big', G.bigMap); }
-  if (p.has('radio')) toast('📻 ' + sound.changeRadio());
+  if (p.has('radio')) { trackOff = !trackOff; toast(trackOff ? '🎵 Musique coupée' : '🎵 Musique activée'); }
   if (p.has('horn')) { sound.horn(); for (const w of walkers) if (dist(w, vehicle || player) < 9) w.update(0, { x: (vehicle || player).x, z: (vehicle || player).z, speed: 10 }); }
   if (p.has('reset') && vehicle) {
     const i = Math.max(-HALF, Math.min(HALF, Math.round(vehicle.x / CELL)));
@@ -743,7 +752,7 @@ renderer.setAnimationLoop(() => {
   if (G.mode !== 'menu') { updateHud(); if ((mapTimer -= dt) <= 0) { drawMap(); mapTimer = LOW ? .12 : .05; } }
   const speed = Math.abs(vehicle?.speed || 0);
   sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, paused: G.mode !== 'play' });
-  beamMat.opacity = (world.nightLevel || 0) * .5;
+  syncTrack(); beamMat.opacity = (world.nightLevel || 0) * .5;
   grade.uniforms.speed.value = Math.min(1.5, Math.max(0, (Math.abs(vehicle?.speed || 0) - 25) / 40)) * (vehicle?.boosting ? 1.4 : 1);
   grade.uniforms.night.value = world.nightLevel || 0;
   bloom.strength = .08 + (world.nightLevel || 0) * .3; bloom.threshold = .94 - (world.nightLevel || 0) * .08;

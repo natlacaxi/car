@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { Walker } from './entities.js';
 import { LOW } from './quality.js';
+import { createVenues } from './venues.js';
 
 const FLOORS = [0, 7, 14, 21], ROOF = 28, R = 13.5;
 const WALLS = [[-9, -1.5, -.3, .3], [2.5, 13.5, -.3, .3], [2.7, 3.3, -13.5, -9], [2.7, 3.3, -4, 0], [2.7, 3.3, 0, 4]];
@@ -51,7 +52,7 @@ export function buildCountry(w, { mat, rnd, node }) {
   for (let i = 0; i < 70; i++) { const x = (rnd() - .5) * 3000, z = (rnd() - .5) * 3000; if (free(x, z)) w.put(crops[i % 4], new THREE.BoxGeometry(40 + rnd() * 50, .05, 30 + rnd() * 40), x, .02, z, rnd() * 3); }
 }
 
-export function createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer, damage, walkers, setWanted, dist }) {
+export function createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer, damage, walkers, setWanted, dist, giveCar }) {
   const P = getPlayer, towers = [], bombs = [], state = { flying: false, cheat: [] };
   const wall = new THREE.MeshStandardMaterial({ color: 0xc9b79b, roughness: .8 }), glass = new THREE.MeshStandardMaterial({ color: 0x1d3a55, emissive: 0x1a2b3d, roughness: .2, metalness: .5 });
   const slab = new THREE.MeshStandardMaterial({ color: 0x8c8378, roughness: .9 }), inner = new THREE.MeshStandardMaterial({ color: 0xe4ddd0, roughness: .9 });
@@ -98,8 +99,9 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     }
     towers.push(t); return t;
   }
+  const V = createVenues({ scene, world, save, persist, toast, sound, G, getPlayer, giveCar });
   [[32, 32, true], [-160, -160], [160, -160]].forEach(([x, z, h]) => tower(x, z, h));
-  world.landmarks?.push({ name: 'Tour Talco', x: 32, z: 32 });
+  world.landmarks?.push({ name: 'Résidence Talco', x: 32, z: 32 });
 
   const inTower = (x, z) => towers.find(t => !t.dead && Math.abs(x - t.x) < R && Math.abs(z - t.z) < R);
   // Hauteur du sol : escalier, étages ou sol
@@ -110,7 +112,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     return [...FLOORS, ROOF].filter(f => f <= p.y + 1.5).at(-1);
   };
   const sink = t => {
-    if (t.dead) return; t.dead = true; t.g.visible = false;
+    if (t.dead) return; t.dead = true; setWanted(5); t.g.visible = false;
     for (const s of t.solids) { s.minX = s.maxX = 1e9; s.h = 0; }
     for (const p of t.tenants) if (p.down <= 0) p.hit(0, 0, true);
     const r = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0x4a4540, roughness: 1 })); r.position.set(t.x, .6, t.z); scene.add(r);
@@ -127,18 +129,21 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     persist();
   }
   state.bomb = pos => {
+    if ((save.bombs ?? 3) <= 0) return toast('Plus de bombes : va à l’armurerie');
+    save.bombs = (save.bombs ?? 3) - 1; persist();
     const m = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), new THREE.MeshStandardMaterial({ color: 0x1b1d22, emissive: 0xff0000, emissiveIntensity: 0 }));
-    m.position.set(pos.x, (pos.y || 0) + .5, pos.z); scene.add(m); bombs.push({ m, t: 3.5, x: pos.x, z: pos.z }); toast('💣 Bombe posée : recule !');
+    m.position.set(pos.x, (pos.y || 0) + .5, pos.z); scene.add(m); bombs.push({ m, t: 3.5, x: pos.x, z: pos.z }); toast(`💣 Bombe posée (${save.bombs} restantes)`);
   };
   // Hélicoptère
   const near = () => state.heli?.visible && !state.flying && Math.hypot(P().x - state.heli.position.x, P().z - state.heli.position.z) < 5 && P().y > ROOF - 2;
   function land(force) { state.flying = false; P().group.visible = true; P().y = force ? 0 : state.groundAt(P()); P().vy = 0; if (!force) { P().x += 3; } }
   state.use = () => {
+    if (!state.flying && V.use()) return true;
     if (state.flying) { if (state.heli.position.y - state.groundAt(state.heli.position) < 3) { land(); return true; } toast('Pose-toi pour descendre'); return true; }
     if (near()) { state.flying = true; P().group.visible = false; state.alt = ROOF; state.sp = 0; state.hd = 0; toast('🚁 Maj = descendre · Espace = monter · ZQSD = piloter'); return true; }
     return false;
   };
-  state.prompt = () => state.flying ? 'E · Atterrir' : near() ? 'E · Piloter l’hélicoptère' : '';
+  state.prompt = () => state.flying ? 'E · Atterrir' : V.prompt() || near() ? 'E · Piloter l’hélicoptère' : '';
   state.fly = (dt, ctl) => {
     const h = state.heli; state.hd -= ctl.x * 1.6 * dt; state.sp += (ctl.y * 45 - state.sp) * Math.min(1, dt * 1.2);
     state.alt = Math.max(state.groundAt(h.position) + .2, state.alt + ((ctl.brake ? 14 : 0) - (ctl.boost ? 14 : 0)) * dt);
@@ -147,6 +152,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     h.rotation.set(-state.sp * .004, state.hd, 0, 'YXZ'); G.footCam = state.hd; Object.assign(P(), { x: h.position.x, z: h.position.z, y: state.alt + 2, cap: state.hd, vy: 0 });
   };
   state.update = dt => {
+    V.update(dt);
     if (state.rotor) state.rotor.rotation.y += dt * (state.flying ? 40 : 3);
     for (let i = bombs.length - 1; i >= 0; i--) {
       const b = bombs[i]; b.t -= dt; b.m.material.emissiveIntensity = Math.floor(b.t * 6) % 2 ? 3 : 0;

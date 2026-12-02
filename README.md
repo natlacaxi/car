@@ -47,3 +47,10 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - 3 tours visitables (parkings) : appartements, escalier, locataires, toit ; hélicoptère sur la tour du centre (E pour piloter, Espace monter, Maj descendre).
 - Bombes (B / 💣) : les tours s'effondrent. Voiture qui explose après trop de chocs. Foules sur les trottoirs.
 - Code Entrée, C, H, Entrée = argent illimité. Campagne géante (js/extras.js).
+
+## V9 — Quartier des loisirs (route plein est depuis la ceinture)
+- Concession TALCO MOTORS : 6 voitures exposées, E pour acheter (la voiture t'attend devant).
+- Armurerie : bombes (stock limité, 3 offertes), gilet pare-balles, pistolet tuné.
+- Club VELVET (pole dance) : scène, danseuses, bar (E : boire un verre, soigne).
+- Étoiles de recherche plus visibles (clignotent quand la police te voit) ; tour détruite = 5 étoiles.
+- Musique de la voiture : place le fichier `YTDown.com_..._256k.m4a` à la RACINE du dépôt (N = couper/relancer).

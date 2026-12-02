@@ -69,7 +69,7 @@ export function createCrime(ctx) {
   function fire() {
     const p = getPlayer();
     if (getVehicle() || cool > 0 || G.mode !== 'play') return false;
-    cool = .24; sound.shot(); p.aim = 1.1;
+    cool = save.gun2 ? .12 : .24; sound.shot(); p.aim = 1.1;
     const dx = Math.sin(p.cap), dz = Math.cos(p.cap);
     let best = null, bestT = 60;
     const test = (o, r, kind) => {
@@ -128,7 +128,7 @@ export function createCrime(ctx) {
   }
 
   function damagePlayer(n) {
-    G.hp = Math.max(0, G.hp - n); hurtT = 3.5; state.hurt = .45; navigator.vibrate?.(60);
+    G.hp = Math.max(0, G.hp - n * (save.vest ? .5 : 1)); hurtT = 3.5; state.hurt = .45; navigator.vibrate?.(60);
   }
 
   function spawnCop(me) {
