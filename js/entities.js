@@ -15,6 +15,10 @@ export const MODELS = {
     cab: [.7, -1.55, -.1, -.85, 1.6] },
   bolide:   { nom: 'Bolide', prix: 5000, color: 0x6d28d9, max: 68, acc: 16, grip: 36, drift: .4, w: 2.25, l: 4.7,
     cab: [.85, -1.4, -.05, -.65, 1.5] },
+  suv:      { nom: 'SUV', prix: 1500, color: 0x1e3a8a, max: 46, acc: 10.5, grip: 24, drift: .1, w: 2.25, l: 4.8, cab: [1.05, -2, .55, -1.7, 2.1] },
+  muscle:   { nom: 'Muscle car', prix: 3500, color: 0xf97316, max: 60, acc: 14, grip: 28, drift: .55, w: 2.2, l: 4.9, cab: [.45, -1.45, -.05, -.95, 1.55] },
+  gt:       { nom: 'Supercar GT', prix: 8000, color: 0xfacc15, max: 74, acc: 17, grip: 38, drift: .4, w: 2.25, l: 4.6, cab: [.3, -1.55, -.4, -1, 1.38] },
+  van:      { nom: 'Fourgon', color: 0xe5e7eb, max: 38, acc: 8, grip: 21, drift: .1, w: 2.15, l: 5.3, cab: [1.95, -2.2, 1.3, -2.1, 2.25] },
   taxi:     { nom: 'Taxi', color: 0xf5b700, max: 42, acc: 9.5, grip: 25, drift: .15, w: 2.1, l: 4.5, cab: [.85, -1.4, .3, -.95, 1.78] },
   police:   { nom: 'Police', color: 0xf1f5f9, max: 50, acc: 12, grip: 28, drift: .2, w: 2.15, l: 4.6, cab: [.85, -1.4, .3, -.95, 1.76] },
 };
@@ -26,10 +30,11 @@ function extrude(shape, width, bevel = .09) {
 }
 function boxAt(w, h, d, x, y, z) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); }
 const shapes = new Map();
+const LOWBODY = new Set(['sport', 'bolide', 'gt', 'muscle']), BLACKROOF = new Set(['sport', 'gt', 'muscle', 'suv']);
 function carShape(type) {
   if (shapes.has(type)) return shapes.get(type);
   const { w, l, cab: [f, r, rf, rr, top] } = MODELS[type], h = l / 2, wz = l * .31;
-  const low = type === 'sport' || type === 'bolide', belt = low ? 1 : 1.12;
+  const low = LOWBODY.has(type), belt = low ? 1 : 1.12;
   const s = new THREE.Shape();
   s.moveTo(-h, .5); s.lineTo(-wz - .57, .38); s.absarc(-wz, .46, .57, Math.PI, 0, true);
   s.lineTo(wz - .57, .38); s.absarc(wz, .46, .57, Math.PI, 0, true);
@@ -43,7 +48,7 @@ function carShape(type) {
   roof.moveTo(rf + .1, top - .02); roof.quadraticCurveTo((rf + rr) / 2, top + .12, rr - .05, top - .02);
   roof.lineTo(rr, top - .08); roof.lineTo(rf + .04, top - .08); roof.closePath();
 
-  const paint = [extrude(s, w), extrude(roof, w * .83, .05)];
+  const paint = [extrude(s, w)], roofG = [extrude(roof, w * .83, .05)];
   const mid = (rf + rr) / 2;
   for (const side of [-1, 1]) {
     paint.push(boxAt(.07, top - belt, .12, side * w * .415, (top + belt) / 2 - .03, mid));
@@ -53,7 +58,10 @@ function carShape(type) {
   const dark = [boxAt(w * .92, .22, .22, 0, .48, h), boxAt(w * .92, .22, .22, 0, .5, -h),
     boxAt(w * .55, .2, .06, 0, low ? .58 : .7, h + .1), boxAt(w + .04, .12, wz * 2 - 1.2, 0, .42, 0), boxAt(w * .7, .35, l * .75, 0, .52, 0)];
   if (type === 'pickup') dark.push(boxAt(w - .4, .06, l * .31, 0, belt + .1, -l * .31));
-  if (low) dark.push(boxAt(w * .95, .08, .42, 0, belt + (type === 'bolide' ? .38 : .2), -h + .25), boxAt(.1, .35, .2, -w * .3, belt + .1, -h + .25), boxAt(.1, .35, .2, w * .3, belt + .1, -h + .25));
+  if (low) dark.push(boxAt(w * .95, .08, .42, 0, belt + (type === 'bolide' || type === 'gt' ? .38 : .2), -h + .25), boxAt(.1, .35, .2, -w * .3, belt + .1, -h + .25), boxAt(.1, .35, .2, w * .3, belt + .1, -h + .25));
+  // Calandre et joints de portes
+  dark.push(boxAt(w * .66, .26, .05, 0, low ? .56 : .66, h + .07));
+  for (const side of [-1, 1]) for (const zz of [f - .12, (f + r) / 2 + .1, r + .3]) dark.push(boxAt(.03, belt - .5, .03, side * (w / 2 + .01), (belt + .5) / 2, zz));
   const chrome = [boxAt(.55, .16, .04, 0, .72, -h - .13)];
   for (const side of [-1, 1]) {
     chrome.push(boxAt(.04, .05, .26, side * (w / 2 + .01), belt - .12, mid - .15));
@@ -76,7 +84,7 @@ function carShape(type) {
     return geo;
   };
   const merge = list => sculpt(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)));
-  const out = { paint: merge(paint), glass: merge([extrude(glass, w * .82, .05)]), dark: merge(dark), chrome: merge(chrome), heads: merge(heads), tails: merge(tails), mid, top, wz };
+  const out = { paint: merge(paint), roof: merge(roofG), glass: merge([extrude(glass, w * .82, .05)]), dark: merge(dark), chrome: merge(chrome), heads: merge(heads), tails: merge(tails), mid, top, wz };
   shapes.set(type, out); return out;
 }
 const tireGeo = new THREE.LatheGeometry([[.28, -.19], [.4, -.2], [.46, -.14], [.47, 0], [.46, .14], [.4, .2], [.28, .19]].map(([x, y]) => new THREE.Vector2(x, y)), LOW ? 12 : 24).rotateZ(Math.PI / 2);
@@ -121,6 +129,7 @@ export class Car {
     this.head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1c8, emissiveIntensity: .35, roughness: .15 });
     const add = (geo, material, cast = false) => { const m = new THREE.Mesh(geo, material); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
     add(g.paint, paintMat(color ?? this.spec.color), true);
+    add(g.roof, BLACKROOF.has(type) ? mat(0x14161b, { metalness: .6, roughness: .25 }) : paintMat(color ?? this.spec.color), true);
     add(g.glass, mat(0x2a4566, { metalness: .95, roughness: .03, envMapIntensity: 1.8 }), true);
     add(g.dark, mat(0x101217, { roughness: .6 }));
     add(g.chrome, mat(0xdfe4ea, { metalness: 1, roughness: .18 }));
@@ -422,7 +431,7 @@ export class Walker extends Person {
   constructor(scene, block) {
     const colors = [0xdc3b3b, 0x2f74e0, 0xe9980c, 0x0f9d74, 0xd8418c, 0xeeeeee, 0x6b4fbb];
     super(scene, colors[Math.floor(rnd() * colors.length)], [0x25324a, 0x1c1c22, 0x8a7a60, 0x4b5563][Math.floor(rnd() * 4)], { longHair: rnd() < .45 });
-    this.block = block; this.dir = rnd() < .5 ? 1 : -1; this.corner = Math.floor(rnd() * 4); this.jump = 0;
+    this.down = 0; this.dodges = true; this.block = block; this.dir = rnd() < .5 ? 1 : -1; this.corner = Math.floor(rnd() * 4); this.jump = 0;
     const p = this.point((this.corner + 3) % 4), q = this.point(this.corner), t = rnd();
     this.x = p.x + (q.x - p.x) * t; this.z = p.z + (q.z - p.z) * t;
     this.pace = 1.5 + rnd();
@@ -431,9 +440,28 @@ export class Walker extends Person {
     const [sx, sz] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][c];
     return { x: this.block.x + sx * this.block.half, z: this.block.z + sz * this.block.half };
   }
+  // Renversé ou touché : le passant est projeté puis reste au sol, avant de se relever plus loin
+  hit(vx, vz, dead = false) {
+    if (this.down > 0) return;
+    this.down = dead ? 7 : 6; this.fall = { vx: vx * .8, vz: vz * .8, vy: 4 + Math.min(6, Math.hypot(vx, vz) * .25), spin: (rnd() - .5) * 6 }; this.jump = 0;
+  }
+  lie(dt) {
+    const f = this.fall; this.down -= dt;
+    if (this.y > .21 || f.vy > 0) {
+      f.vy -= 22 * dt; this.y = Math.max(.2, this.y + f.vy * dt); this.x += f.vx * dt; this.z += f.vz * dt; f.vx *= .985; f.vz *= .985; this.cap += f.spin * dt;
+    }
+    this.animate(dt, 0);
+    const k = Math.min(1, (this.y > .3 ? .5 : 1) * (7 - this.down) * 4);
+    this.rig.rotation.x = -1.45 * k; this.rig.position.y = .2 * k;
+    if (this.down <= 0) {
+      const p = this.point(this.corner); this.x = p.x; this.z = p.z; this.y = .2; this.fall = null; this.rig.rotation.x = 0; this.down = 0;
+    }
+  }
   update(dt, car) {
     let scared = false;
-    if (car && Math.abs(car.speed) > 7 && Math.hypot(car.x - this.x, car.z - this.z) < 4.2 && this.jump <= 0) {
+    if (this.down > 0) { this.lie(dt); return false; }
+    if (car && Math.abs(car.speed) < 6) this.dodges = Math.random() < .55;
+    if (this.dodges !== false && car && Math.abs(car.speed) > 7 && Math.hypot(car.x - this.x, car.z - this.z) < 4.2 && this.jump <= 0) {
       const a = Math.atan2(this.x - car.x, this.z - car.z);
       this.jump = .7; this.ax = Math.sin(a); this.az = Math.cos(a); scared = true;
     }

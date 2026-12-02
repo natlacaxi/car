@@ -1,6 +1,7 @@
 // Boucle de jeu, règles, caméra et interface
 import * as THREE from '../vendor/three.module.js';
 import { World, rnd, LIMIT, HALF, CELL, node } from './world.js';
+import { createCrime, aimPose } from './crime.js';
 import { Car, MODELS, Person, Walker, Route, Particles, SkidMarks, beamMat, turnTo } from './entities.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
@@ -86,7 +87,7 @@ let myCar = null, vehicle = null;
 const traffic = [], police = [];
 const walkers = Array.from({ length: LOW ? 14 : 32 }, (_, i) => new Walker(scene, world.blocks[(i * 7) % world.blocks.length]));
 function spawnTraffic() {
-  const types = ['citadine', 'taxi', 'pickup', 'sport', 'citadine'], colors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x111827, 0x14b8a6, 0xf97316];
+  const types = ['citadine', 'taxi', 'pickup', 'suv', 'citadine', 'van', 'sport', 'muscle', 'taxi'], colors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x111827, 0x14b8a6, 0xf97316];
   while (traffic.length < (LOW ? 12 : 20)) {
     const route = new Route(), type = types[traffic.length % types.length];
     if (dist(route.start, player) < 40) continue;
@@ -109,7 +110,7 @@ let tokens = [];
 const makeToken = p => { const m = new THREE.Mesh(tokenGeo, tokenMat); m.position.set(p.x, 1.4, p.z); scene.add(m); return m; };
 
 /* ---------- État de partie ---------- */
-const G = { mode: 'menu', level: null, wanted: 0, hidden: 0, busted: 0, cam: 0, snapCam: true, stepTime: 0, shake: 0, bigMap: false, crashCool: 0 };
+const G = { mode: 'menu', level: null, wanted: 0, hidden: 0, busted: 0, cam: 0, snapCam: true, stepTime: 0, shake: 0, bigMap: false, crashCool: 0, hp: 100, kills: { cop: 0, ped: 0, car: 0 }, copWant: null, loot: null };
 
 function setWanted(n) {
   n = Math.max(0, Math.min(5, n));
@@ -120,6 +121,7 @@ let toastTimer;
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 
 function clearActors() {
+  crime.reset(); world.bank.reset(); G.copWant = null;
   for (const c of [...traffic, ...police]) c.remove();
   traffic.length = police.length = 0;
   myCar?.remove(); myCar = vehicle = null;
@@ -128,19 +130,19 @@ function clearActors() {
 function clearMissionObjects() {
   for (const t of tokens) t.removeFromParent();
   tokens = []; beacon.visible = false;
-  G.rival?.remove(); G.rival = null; G.target?.remove(); G.target = null;
+  G.rival?.remove(); G.rival = null; G.target?.remove(); G.target = null; G.loot?.remove(); G.loot = null; G.copWant = null;
 }
 
 function start(index) {
   clearActors(); release();
   const L = index === null ? null : LEVELS[index];
-  Object.assign(G, { mode: 'play', level: index, L, wanted: 0, hidden: 0, busted: 0, step: 0, left: L?.time ?? 0, elapsed: 0, snapCam: true, bigMap: false });
+  Object.assign(G, { hp: 100, kills: { cop: 0, ped: 0, car: 0 }, mode: 'play', level: index, L, wanted: 0, hidden: 0, busted: 0, step: 0, left: L?.time ?? 0, elapsed: 0, snapCam: true, bigMap: false });
   setHero(L?.hero ?? 0); skids.clear(); stunts.reset(); G.drift = 0; $('combo').textContent = '';
-  const spawn = L?.spawn ?? { x: 12, z: 24 };
+  const spawn = L?.spawn ?? L?.start ?? { x: 12, z: 24 };
   const other = heroes[1 - hero]; Object.assign(other, { x: -26, z: -32, y: .2, cap: 0, vy: 0 });
   Object.assign(player, { x: spawn.x, z: spawn.z, y: 0, vy: 0, cap: Math.PI });
   const model = L?.car ?? save.car;
-  myCar = new Car(scene, model, 3.5, 24, 0); myCar.nitro = 100;
+  myCar = new Car(scene, model, L?.start?.x ?? 3.5, L?.start?.z ?? 24, L?.start?.cap ?? 0); myCar.nitro = 100;
   if (L?.inCar) { vehicle = myCar; player.group.visible = false; }
   else player.group.visible = true;
   world.time = L?.heure ?? 9; world.rain = !!L?.rain;
@@ -178,20 +180,30 @@ function switchHero() {
 function beginStep() {
   clearMissionObjects();
   const s = G.L.steps[G.step];
-  G.stepTime = 0; G.point = 0;
+  G.stepTime = 0; G.point = 0; G.hold = 0;
   if (s.type === 'collect') tokens = s.points.map(makeToken);
   if (s.type === 'escape') { setWanted(s.stars); spawnPolice(2); }
   if (s.type === 'race') {
     G.rival = new Car(scene, 'bolide', -3.5, 24, 0); G.rivalPath = [...s.points]; G.countdown = 3.5;
   }
-  if (s.type === 'follow') {
+  if (s.type === 'collect' && s.drop && G.dropAt) tokens = [[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([a, b]) => makeToken({ x: G.dropAt.x + a, z: G.dropAt.z + b }));
+  if (s.type === 'collect') G.total = tokens.length;
+  if (s.type === 'kill') {
+    G.base = { ...G.kills };
+    if (s.who === 'cop') { G.copWant = s.quota ?? 3; setWanted(Math.max(G.wanted, s.stars ?? 3)); spawnPolice(1); }
+  }
+  if (s.type === 'survive') { setWanted(s.stars); spawnPolice(2); }
+  if (s.type === 'hold' && s.alarm) { world.bank.alarm = true; setWanted(Math.max(G.wanted, s.stars ?? 2)); sound.alert(); }
+  if (s.type === 'steal') G.loot = new Car(scene, s.model, s.at.x, s.at.z, s.cap ?? 0, s.color);
+  if (s.type === 'follow' || s.type === 'catch') {
     const route = new Route(0, 0, 0); route.start = { x: -3.5, z: 40 };
-    G.target = new Car(scene, 'sport', route.start.x, route.start.z, 0, 0x0b0b0f); G.target.route = route; G.lost = 0; G.followed = 0;
+    G.target = new Car(scene, s.model ?? 'sport', route.start.x, route.start.z, 0, s.color ?? 0x0b0b0f); G.target.route = route; G.lost = 0; G.followed = 0;
   }
   if (s.passenger || s.text.includes('Client')) { const p = s.points[0]; G.client = s.passenger ? new Person(scene, 0xf472b6) : null; if (G.client) Object.assign(G.client, { x: p.x + 5, z: p.z + 5 }); }
   toast(s.text);
 }
 function nextStep() {
+  if (G.target) G.dropAt = { x: G.target.x, z: G.target.z };
   if (G.client) { G.client.group.removeFromParent(); G.client = null; }
   sound.coin();
   if (++G.step >= G.L.steps.length) finish(true);
@@ -220,9 +232,17 @@ function finish(win, reason = '') {
 function arrest() {
   if (G.level !== null) return finish(false, 'La police t’a arrêté.');
   const fine = Math.min(save.money, 100); save.money -= fine; persist(); sound.lose();
-  for (const c of police) c.remove(); police.length = 0; G.wanted = 0; G.busted = 0;
+  for (const c of police) c.remove(); police.length = 0; G.wanted = 0; G.busted = 0; crime.reset();
   toast(`Arrêté ! Amende : ${fine} $`);
   if (vehicle) { vehicle.vx = vehicle.vz = 0; }
+}
+
+const crime = createCrime({ scene, world, particles, sound, G, getPlayer: () => player, getVehicle: () => vehicle, police, traffic, walkers, setWanted, toast, save, persist, dist });
+function die() {
+  if (G.level !== null) return finish(false, 'Tu es à terre.');
+  const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose();
+  crime.reset(); G.hp = 100; G.wanted = 0; G.copWant = null; Object.assign(player, { x: 12, z: 24, y: 0 }); G.snapCam = true;
+  toast(`KO ! Hôpital : ${fee} $`);
 }
 
 /* ---------- Joueur ---------- */
@@ -237,15 +257,17 @@ function toggleVehicle() {
     }
     c.vx = c.vz = c.speed = 0; c.braking = false; player.cap = c.cap; player.group.visible = true; vehicle = null;
   } else {
-    const near = [myCar, ...traffic, ...police].filter(c => c && dist(c, player) < 4.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
+    const near = [myCar, G.loot, ...traffic, ...police].filter(c => c && dist(c, player) < 4.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
     if (!near) return toast('Approche-toi d’une voiture');
     if (near !== myCar) {
+      const civil = traffic.includes(near), cop = police.includes(near);
       for (const list of [traffic, police]) { const i = list.indexOf(near); if (i >= 0) list.splice(i, 1); }
+      if (civil) { crime.jack(near); toast('🚗 Voiture volée !'); }
       // L'ancienne voiture reste garée, l'empruntée devient celle du joueur
       myCar.speed = 0; myCar.siren = false; myCar.route = new Route(); myCar.pace = myCar.v = 10;
       Object.assign(myCar, { x: myCar.route.start.x, z: myCar.route.start.z }); traffic.push(myCar);
       near.nitro = 100; near.siren = false; near.vx = near.vz = 0; myCar = near;
-      setWanted(Math.max(G.wanted, near.type === 'police' ? 3 : 1));
+      if (civil || cop) setWanted(Math.max(G.wanted, cop ? 3 : 1));
     }
     vehicle = near; player.group.visible = false;
   }
@@ -258,14 +280,15 @@ function walk(dt, ctl) {
   const px = player.x, pz = player.z;
   player.x += Math.sin(player.cap) * v * dt; player.z += Math.cos(player.cap) * v * dt;
   world.collide(player, .5);
-  for (const c of [myCar, ...traffic, ...police]) {
+  for (const c of [myCar, G.loot, ...traffic, ...police]) {
+    if (!c) continue;
     const d = dist(c, player);
     if (d < 1.7 && d > .01) { player.x = c.x + (player.x - c.x) / d * 1.7; player.z = c.z + (player.z - c.z) / d * 1.7; }
   }
   if (ctl.pressed.has('jump') && player.y <= 0) { player.vy = 7; sound.jump(); }
   player.vy -= 20 * dt; player.y = Math.max(0, player.y + player.vy * dt);
   const moved = Math.hypot(player.x - px, player.z - pz) / dt, before = player.phase;
-  player.animate(dt, moved * 1.4);
+  player.animate(dt, moved * 1.4); aimPose(player, Math.min(1, (player.aim || 0) * 5));
   if (player.y === 0 && moved > 1 && Math.floor(before / Math.PI) !== Math.floor(player.phase / Math.PI)) sound.footstep();
 }
 
@@ -355,7 +378,7 @@ function updatePolice(dt) {
 const hull = c => [1, 0, -1].map(o => ({ x: c.x + Math.sin(c.cap) * o * c.spec.l * .33, z: c.z + Math.cos(c.cap) * o * c.spec.l * .33, o }));
 function carContacts() {
   if (!vehicle || vehicle.y > 1.4) return;
-  for (const c of [...traffic, ...police, G.rival, G.target]) {
+  for (const c of [...traffic, ...police, G.rival, G.target, G.loot]) {
     if (!c || dist(c, vehicle) > 7) continue;
     const reach = (vehicle.spec.w + c.spec.w) * .53;
     let best = null;
@@ -380,6 +403,7 @@ function carContacts() {
     }
     if (-closing > 8 && G.crashCool <= 0) {
       impactFx(-closing); vehicle.damage(-closing * .8); G.crashCool = 1; G.drift = 0;
+      if (police.includes(c)) { c.health -= -closing * 3; if (c.health <= 0) { c.health = 1; crime.explode(c); } }
       if (G.level === null || police.includes(c)) setWanted(Math.max(G.wanted + (police.includes(c) ? 1 : 0), 1));
     }
   }
@@ -433,7 +457,7 @@ function updateMission(dt) {
   else if (s.type === 'goto' || s.type === 'race') {
     const p = s.points[G.point]; G.goal = p;
     beacon.visible = true; beacon.position.set(p.x, 0, p.z);
-    const there = dist(me, p) < 5.5 && (!s.car || vehicle);
+    const there = dist(me, p) < 5.5 && (!s.car || vehicle) && (!s.foot || !vehicle);
     const still = !s.stop || (vehicle && Math.abs(vehicle.speed) < 2.5);
     G.info = `${G.point + 1}/${s.points.length}` + (there && !still ? ' · Freine !' : '');
     if (there && still) {
@@ -453,9 +477,14 @@ function updateMission(dt) {
       r.sync(dt);
     }
   } else if (s.type === 'collect') {
-    G.info = `${s.points.length - tokens.length}/${s.points.length}`;
+    G.info = `${(G.total || s.points.length) - tokens.length}/${G.total || s.points.length}`;
     if (!tokens.length) return nextStep();
     const t = tokens.map(t => t.position).sort((a, b) => dist(a, me) - dist(b, me))[0]; G.goal = t;
+  } else if (s.type === 'catch') {
+    const c = G.target, d = dist(c, me);
+    c.route.follow(c, G.stepTime < 3 ? 0 : (s.speed ?? 17), dt); c.sync(dt); G.goal = c;
+    G.info = `${Math.round(d)} m`;
+    if (d < 6 && G.stepTime > 3 && vehicle) return nextStep();
   } else if (s.type === 'follow') {
     const c = G.target, d = dist(c, me);
     c.route.follow(c, G.stepTime < 3 ? 0 : 13, dt); c.sync(dt); G.goal = c;
@@ -464,6 +493,25 @@ function updateMission(dt) {
     G.info = `${Math.floor(G.followed)}/${s.duration} s · ${Math.round(d)} m` + (ok ? '' : d <= 9 ? ' · Trop près !' : ' · Trop loin !');
     if (G.lost > 7) return finish(false, d <= 9 ? 'Tu as été repéré.' : 'Tu as perdu la cible.');
     if (G.followed >= s.duration) return nextStep();
+  } else if (s.type === 'kill') {
+    const n = G.kills[s.who === 'cop' ? 'cop' : 'ped'] - G.base[s.who === 'cop' ? 'cop' : 'ped'];
+    G.info = `${n}/${s.n}`;
+    if (s.who === 'cop') { setWanted(Math.max(G.wanted, 2)); G.goal = crime.cops.find(c => !c.dead) ?? null; }
+    else G.goal = walkers.filter(w => !(w.down > 0)).sort((a, b) => dist(a, me) - dist(b, me))[0] ?? null;
+    if (n >= s.n) { G.copWant = null; if (s.calm) setWanted(Math.min(G.wanted, s.calm)); return nextStep(); }
+  } else if (s.type === 'steal') {
+    const l = G.loot; G.goal = l; beacon.visible = !vehicle; if (l) { beacon.position.set(l.x, 0, l.z); l.sync(dt); }
+    if (vehicle === l) { G.loot = null; if (s.stars) setWanted(Math.max(G.wanted, s.stars)); return nextStep(); }
+  } else if (s.type === 'hold') {
+    const p = s.points[0], near = dist(me, p) < s.radius && !vehicle;
+    G.goal = p; beacon.visible = true; beacon.position.set(p.x, 0, p.z);
+    if (near) G.hold = (G.hold || 0) + dt;
+    G.info = near ? `Perçage ${Math.min(100, Math.round(G.hold / s.duration * 100))} %` : 'Reste près du coffre, à pied';
+    if (G.hold >= s.duration) { G.hold = 0; world.bank.open(); sound.coin(); return nextStep(); }
+  } else if (s.type === 'survive') {
+    setWanted(Math.max(G.wanted, s.stars)); G.hidden = 0;
+    G.info = `${Math.max(0, Math.ceil(s.duration - G.stepTime))} s · ${'★'.repeat(G.wanted)}`;
+    if (G.stepTime >= s.duration) return nextStep();
   } else if (s.type === 'escape') {
     G.info = G.wanted ? '★'.repeat(G.wanted) : '';
     if (!G.wanted) return nextStep();
@@ -540,6 +588,7 @@ function drawMap() {
   const dot = (p, color, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.z, r / scale, 0, 7); ctx.fill(); };
   for (const t of tokens) dot(t.position, '#fde047', 4);
   for (const c of police) dot(c, Math.floor(performance.now() / 200) % 2 ? '#ef4444' : '#3b82f6', 6);
+  for (const c of crime.cops) if (!c.dead) dot(c, '#60a5fa', 3.5);
   if (myCar && !vehicle) dot(myCar, '#22c55e', 6);
   if (G.rival) dot(G.rival, '#a855f7', 7);
   if (G.goal) {
@@ -552,7 +601,32 @@ function drawMap() {
   ctx.restore();
 }
 const text = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+const RUES_X = ['Rue des Pêcheurs', 'Rue du Marché', 'Rue de la Paix', 'Rue des Lilas', 'Avenue de la République', 'Rue Victor-Hugo', 'Rue des Écoles', 'Rue du Port', 'Rue Talco'];
+const RUES_Z = ['Boulevard Maritime', 'Rue de la Gare', 'Rue des Arts', 'Rue Pasteur', 'Boulevard Talco', 'Rue Gambetta', 'Rue du Phare', 'Rue des Palmiers', 'Quai du Port'];
+function placeName(p) {
+  let zone;
+  if (p.z > 345) zone = p.x > 240 ? 'Port' : p.x > -175 && p.x < -85 ? 'Fête foraine' : 'Plage';
+  else if (p.x < -338 && Math.abs(p.z + 70) < 60) zone = 'Stade';
+  else if (Math.abs(p.x) > 340 || Math.abs(p.z) > 340) zone = 'Périphérie';
+  else if (Math.abs(p.x) < 280 && Math.abs(p.z) < 280) zone = Math.hypot(p.x, p.z) < 130 ? 'Centre-ville' : 'Quartiers';
+  else zone = 'Route de ceinture';
+  let rue = zone === 'Route de ceinture' ? 'Route de ceinture' : '';
+  if (Math.abs(p.x) < 285 && Math.abs(p.z) < 285) {
+    const i = Math.round(p.x / CELL), k = Math.round(p.z / CELL);
+    if (Math.abs(p.x - node(i)) < 8) rue = RUES_X[i + HALF]; else if (Math.abs(p.z - node(k)) < 8) rue = RUES_Z[k + HALF];
+  }
+  return rue && rue !== zone ? `${zone} · ${rue}` : zone;
+}
+function promptText() {
+  if (G.mode !== 'play') return '';
+  if (vehicle) return Math.abs(vehicle.speed) < 3 && vehicle.y < .1 ? 'E · Descendre' : '';
+  const c = [myCar, G.loot, ...traffic, ...police].find(c => c && dist(c, player) < 4.5);
+  return c ? (c === myCar ? 'E · Monter dans la voiture' : 'E · Voler la voiture') : '';
+}
 function updateHud() {
+  text('place', placeName(vehicle || player)); text('prompt', promptText());
+  text('keys', vehicle ? 'ZQSD / flèches : conduire · Espace : frein à main · Maj : nitro · E : descendre · C : caméra · H : klaxon · N : radio · M : carte · R : replacer'
+    : 'ZQSD / flèches : marcher · Espace : sauter · Maj : courir · X ou clic : tirer · E : monter / voler une voiture · T : héros · C : caméra · M : carte');
   const me = vehicle || player;
   text('money', `${save.money} $`);
   text('stars', G.wanted ? '★'.repeat(G.wanted) + '☆'.repeat(5 - G.wanted) : '');
@@ -569,6 +643,7 @@ function updateHud() {
     $('nitro').style.width = vehicle.nitro + '%'; $('health').style.width = vehicle.health + '%';
     $('rpm').style.width = Math.min(100, vehicle.rpm * 100) + '%';
   }
+  $('hp').style.width = G.hp + '%'; $('hurt').style.opacity = Math.min(1, crime.hurt * 1.6 + (G.hp < 35 ? .25 : 0));
   $('bust').style.width = Math.min(100, G.busted / 2.5 * 100) + '%';
   arrow.visible = !!G.goal && dist(G.goal, me) > 8 && G.mode === 'play';
   if (arrow.visible) {
@@ -620,13 +695,14 @@ function step(dt) {
   } else { skids.lift(); walk(dt, ctl); myCar.sync(dt); myCar.group.visible = true; }
   if (G.level === null) { const o = heroes[1 - hero]; o.group.visible = true; o.animate(dt, 0); }
   updateTraffic(dt); updatePolice(dt); updateStyle(dt);
+  if (vehicle) { crime.hitWalkers(vehicle); crime.hitCops(vehicle); } else if (ctl.fire) crime.fire();
+  crime.update(dt); if (G.hp <= 0) return die();
   if (stunts.update(dt, vehicle, vehicle || player)) { sound.thud(); G.shake = Math.max(G.shake, .12); }
   if (G.mode !== 'play') return;
   for (const w of walkers) {
     w.group.visible = dist(w, vehicle || player) < (LOW ? 60 : 110);
     if (!w.update(dt, vehicle)) continue;
     sound.yelp();
-    if (G.level === null && Math.abs(vehicle.speed) > 15) setWanted(Math.max(G.wanted, 1));
   }
   updateMission(dt);
 }
@@ -661,9 +737,9 @@ function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; release(); s
 function resume() { G.mode = 'play'; release(); show(null); sound.init(); }
 function levels() {
   $('levelList').replaceChildren(...LEVELS.map((L, i) => {
-    const b = document.createElement('button'); b.className = 'card'; b.disabled = i >= save.unlocked;
+    const b = document.createElement('button'); b.className = 'card'; b.disabled = i >= save.unlocked && !L.open;
     const n = save.stars[i] || 0;
-    b.innerHTML = `<b>${i + 1}. ${L.nom}</b><small>${HEROES[L.hero].nom}</small><span>${b.disabled ? '🔒 Termine le niveau précédent' : L.desc}</span><em>${'★'.repeat(n)}${'☆'.repeat(3 - n)} · ${L.reward} $</em>`;
+    b.innerHTML = `<b>${i + 1}. ${L.nom}</b><small>${L.open ? '🔫 Crime · ' : ''}${HEROES[L.hero].nom}</small><span>${b.disabled ? '🔒 Termine le niveau précédent' : L.desc}</span><em>${'★'.repeat(n)}${'☆'.repeat(3 - n)} · ${L.reward} $</em>`;
     b.onclick = () => start(i); return b;
   }));
   show('levels');
@@ -712,4 +788,4 @@ settings.autoGas = save.autoGas; settings.touch = matchMedia('(pointer: coarse)'
 initInput(); applyQuality(); menu();
 $('loading').remove();
 // Accès pour les tests automatiques
-window.__game = { renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };
+window.__game = { walkers, crime, world, scene, camera, renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };

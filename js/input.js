@@ -1,17 +1,23 @@
 // Clavier, tactile (joystick + boutons) et manette
 const keys = {}, held = {}, pressed = new Set(), stick = { x: 0, y: 0 };
-const ACTIONS = { KeyE: 'use', KeyF: 'use', Tab: 'switch', KeyT: 'switch', KeyC: 'cam', KeyH: 'horn', KeyN: 'radio', KeyR: 'reset', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Space: 'jump' };
+// Les lettres sont lues par leur caractère (clavier AZERTY ou QWERTY) : Z/W avancer, Q/A gauche, S reculer, D droite
+const ACTIONS = { e: 'use', f: 'use', tab: 'switch', t: 'switch', c: 'cam', h: 'horn', n: 'radio', r: 'reset', m: 'map', escape: 'pause', p: 'pause', ' ': 'jump' };
+const MOVE = { z: 'up', w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', q: 'left', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' };
 
 export const settings = { autoGas: false, touch: false };
 export function initInput() {
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
-    keys[e.code] = true;
-    if (ACTIONS[e.code] && !e.repeat) pressed.add(ACTIONS[e.code]);
-    if (e.code === 'Space' || e.code.startsWith('Arrow') || (e.code === 'Tab' && document.body.classList.contains('playing'))) e.preventDefault();
+    const k = e.key.toLowerCase();
+    keys[e.code] = true; if (MOVE[k]) keys[MOVE[k]] = true;
+    if (ACTIONS[k] && !e.repeat && !e.ctrlKey && !e.metaKey) pressed.add(ACTIONS[k]);
+    if (k === ' ' || k.startsWith('arrow') || (k === 'tab' && document.body.classList.contains('playing'))) e.preventDefault();
   });
-  addEventListener('keyup', e => keys[e.code] = false);
+  addEventListener('keyup', e => { keys[e.code] = false; const m = MOVE[e.key.toLowerCase()]; if (m) keys[m] = false; });
   addEventListener('blur', release);
+  // Souris : clic gauche sur la scène pour tirer
+  addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0 && e.target.parentElement === document.body && e.target.tagName === 'CANVAS') held.fire = true; });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') held.fire = false; });
   for (const b of document.querySelectorAll('[data-hold],[data-tap]')) {
     const end = () => { if (b.dataset.hold) held[b.dataset.hold] = false; b.classList.remove('on'); };
     b.addEventListener('pointerdown', e => {
@@ -45,8 +51,8 @@ export function release() {
 let padPrev = [];
 export function readInput(driving) {
   const k = c => keys[c] ? 1 : 0;
-  let x = (k('ArrowRight') || k('KeyD')) - (k('ArrowLeft') || k('KeyA')) + stick.x + (held.right ? 1 : 0) - (held.left ? 1 : 0);
-  let y = (k('ArrowUp') || k('KeyW')) - (k('ArrowDown') || k('KeyS'));
+  let x = k('right') - k('left') + stick.x + (held.right ? 1 : 0) - (held.left ? 1 : 0);
+  let y = k('up') - k('down');
   // En voiture, au tactile : joystick pour tourner, pédales pour accélérer et freiner
   y += driving ? (held.gas ? 1 : 0) - (held.rev ? 1 : 0) : stick.y;
   let brake = !!(keys.Space || held.brake), boost = !!(keys.ShiftLeft || keys.ShiftRight || held.boost);
@@ -61,6 +67,6 @@ export function readInput(driving) {
     for (const i in map) { if (b(i) && !padPrev[i]) pressed.add(map[i]); padPrev[i] = b(i); }
   }
   const clamp = v => Math.max(-1, Math.min(1, v));
-  const out = { x: clamp(x), y: clamp(y), brake, boost, pressed: new Set(pressed) };
+  const out = { x: clamp(x), y: clamp(y), brake, boost, fire: !!(keys.KeyX || keys.KeyJ || held.fire), pressed: new Set(pressed) };
   pressed.clear(); return out;
 }

@@ -47,4 +47,83 @@ export const LEVELS = [
             { type: 'escape', stars: 4, text: 'Sème la police' },
             { type: 'goto', points: [{ x: 300, z: 395 }], car: true, text: 'File jusqu’au port, au sud-est' }] },
 ];
+const O = (x, z) => ({ x, z });
+const pitch = [-8, 0, 8].flatMap(a => [-30, -10, 10, 30].map(b => O(-377 + a, -70 + b)));
+STORY.push(
+  [1, [[1, 'Cinq tremplins dans la ville. Si tu retombes sur les roues, tu gagnes.'], [0, 'Et si je retombe sur le toit ?'], [1, 'Alors je prends le volant.']]],
+  [0, [['Roma', 'Six pizzas, Nina. Chaudes. Et sans une bosse sur le pick-up.'], [0, 'Je livre aussi à la plage ?'], ['Roma', 'Surtout à la plage.']]],
+  [0, [['Vega', 'Un tour de la route de ceinture. Ta GT contre ma violette.'], [0, 'Prépare-toi à manger de la poussière.']]],
+  [1, [[0, 'Il a pris la berline noire, direction le centre.'], [1, 'Sous cette pluie ? Il ne m’échappera pas.']]],
+  [0, [[1, 'Le stade est vide ce soir. Les jetons sont sur la pelouse.'], [0, 'On les prend avant le gardien.']]],
+  [1, [[0, 'La police nous attend au port. Prends le muscle car.'], [1, 'Direction le phare. On roule vite, mais pas trop fort.']]],
+  [0, [[1, 'Le sac est au pied de la tour radio. Cinq étoiles garanties.'], [0, 'Garanties ? Tu me connais, j’adore.']]],
+  [0, [['Vega', 'Le Grand Prix de Talco : mon dernier tour.'], [0, 'Et mon premier titre.']]],
+);
+LEVELS.push(
+  { nom: 'Cascadeurs', desc: 'Franchis cinq tremplins jaunes dans la ville.', heure: 12, reward: 1500, time: 170, par: 100, inCar: true, car: 'sport',
+    steps: [{ type: 'goto', points: [O(42, 34), O(142, -172), O(178, -150), O(-144, -160), O(-174, -150)], car: true, text: 'Passe sur les tremplins jaunes' }] },
+  { nom: 'Pizzas à domicile', desc: 'Six livraisons, de la plage au centre-ville.', heure: 19, reward: 1800, time: 170, par: 110, inCar: true, car: 'pickup',
+    steps: [{ type: 'goto', points: [P(2, 2), P(-3, 2), O(20, 372), O(-300, 372), P(-2, -2), P(3, -3)], car: true, stop: true, text: 'Livre la pizza : arrête-toi au repère' }] },
+  { nom: 'Rallye de la côte', desc: 'Un tour de la route de ceinture contre Vega.', heure: 17, reward: 2200, time: 150, par: 100, inCar: true, car: 'gt',
+    steps: [{ type: 'race', speed: 34, car: true, text: 'Termine le tour avant la voiture violette', points: [O(0, 330), O(-330, 330), O(-330, -330), O(330, -330), O(330, 330), O(0, 330)] }] },
+  { nom: 'Chasse au fuyard', desc: 'Rattrape la berline noire avant qu’elle disparaisse.', heure: 21, rain: true, reward: 2500, time: 100, par: 60, inCar: true, car: 'muscle',
+    steps: [{ type: 'catch', text: 'Fonce sur la berline noire !' }] },
+  { nom: 'Match au stade', desc: 'À pied dans le stade : ramasse les 12 jetons.', heure: 20, reward: 2000, time: 110, par: 70, spawn: O(-377, -8),
+    steps: [{ type: 'collect', text: 'Ramasse les jetons sur la pelouse (Maj pour courir)', points: pitch }] },
+  { nom: 'Nuit au port', desc: 'Pars du port, sème la police et rejoins le phare.', heure: 23.5, reward: 2800, time: 200, par: 120, inCar: true, car: 'muscle', start: { x: 300, z: 372, cap: Math.PI },
+    steps: [{ type: 'escape', stars: 3, text: 'Sème la police' }, { type: 'goto', points: [O(-360, 380)], car: true, stop: true, text: 'Arrête-toi au pied du phare' }] },
+  { nom: 'Le grand braquage', desc: 'Tour radio, sac, cinq étoiles, puis le port.', heure: 1, reward: 5000, time: 300, par: 190, car: 'sport',
+    steps: [{ type: 'enter', text: 'Monte dans la voiture' }, { type: 'goto', points: [O(0, -342)], car: true, text: 'Va à la tour radio' },
+      { type: 'collect', points: [O(6, -342)], text: 'Descends et prends le sac' }, { type: 'escape', stars: 5, text: 'Sème la police (5 étoiles)' },
+      { type: 'goto', points: [O(300, 395)], car: true, stop: true, text: 'Livre le sac au port' }] },
+  { nom: 'Grand Prix de Talco', desc: 'La finale : le tour complet de la ville sous la pluie.', heure: 22, rain: true, reward: 6000, time: 220, par: 120, inCar: true, car: 'bolide',
+    steps: [{ type: 'race', speed: 38, car: true, text: 'Remporte le Grand Prix', points: [O(0, -330), O(330, -330), O(330, 330), O(-330, 330), O(-330, -330), O(0, -330)] }] },
+);
+
+// V7 : missions « crime » (toujours accessibles). Banque de Talco : centre (96, -32), porte au sud, coffre au fond.
+STORY.push(
+  [0, [[1, 'Une GT est garée rue des Lilas. Le propriétaire est au café.'], [0, 'Je l’emprunte, c’est tout.'], [1, 'Emprunter, bien sûr. Ramène-la au garage sans la police.']]],
+  [0, [['Vega', 'Huit passants sur ton chemin, Nina. Fais de la place.'], [0, 'Tu me demandes de rouler vite ?'], ['Vega', 'Je te demande de ne pas freiner.']]],
+  [1, [[0, 'Les agents du port nous cherchent. On les arrête ?'], [1, 'On les dissuade. Tiens-toi à couvert et tire : X ou clic.']]],
+  [0, [[1, 'La banque ferme à dix-huit heures. Le coffre met neuf secondes à céder.'], [0, 'Et l’alarme ?'], [1, 'Elle sonne dès qu’on entre. Prends les sacs et pars vite.']]],
+  [1, [[0, 'Un fourgon blindé passe en ville ce soir.'], [1, 'Je le coupe, tu ramasses les sacs.']]],
+  [0, [['Vega', 'Cinq étoiles. On verra si ta légende est vraie.'], [0, 'Soixante secondes. Pas une de plus.']]],
+  [0, [[1, 'Dernier coup : un fourgon, la banque, le port.'], [0, 'Et après ?'], [1, 'Après, on disparaît.']]],
+);
+const BANK = { door: O(96, -23), vault: O(96, -37.5), front: O(96, -4), bags: [O(91.8, -44), O(96, -45.2), O(100.2, -44), O(96, -43)] };
+LEVELS.push(
+  { open: true, nom: 'Vol de la GT', desc: 'Vole la supercar garée rue des Lilas, sème la police, rends-la au garage.', heure: 15, reward: 2400, time: 170, par: 110, spawn: O(-50, 80),
+    steps: [{ type: 'steal', model: 'gt', at: O(-71, 100), cap: 0, text: 'Vole la supercar garée (touche E près d’elle)' },
+            { type: 'escape', stars: 2, text: 'Sème la police' },
+            { type: 'goto', points: [O(32, 32)], car: true, stop: true, text: 'Rends-la au garage (parking du centre)' }] },
+  { open: true, nom: 'Folie en ville', desc: 'Renverse huit passants au volant, puis échappe-toi.', heure: 13, reward: 2600, time: 150, par: 90, inCar: true, car: 'muscle', start: { x: 3.5, z: 20, cap: 0 },
+    steps: [{ type: 'kill', who: 'ped', n: 8, text: 'Renverse 8 passants (flèche jaune)' },
+            { type: 'escape', stars: 2, text: 'Sème la police' }] },
+  { open: true, nom: 'Chasse aux agents', desc: 'À pied, avec ton pistolet (X ou clic) : neutralise six policiers.', heure: 21, reward: 3000, time: 200, par: 120, spawn: O(32, 32),
+    steps: [{ type: 'kill', who: 'cop', n: 6, quota: 3, stars: 3, calm: 2, text: 'Abats 6 policiers (X ou clic pour tirer)' },
+            { type: 'escape', stars: 2, text: 'Sème la police' }] },
+  { open: true, nom: 'Braquage de la banque', desc: 'Entre, perce le coffre, prends les sacs, sème la police : la totale.', heure: 17, reward: 6500, time: 360, par: 230, inCar: true, car: 'suv', start: { x: 67.5, z: 22, cap: Math.PI },
+    steps: [{ type: 'goto', points: [BANK.front], car: true, stop: true, text: 'Gare-toi devant la banque' },
+            { type: 'goto', points: [BANK.door], foot: true, text: 'Descends (E) et entre dans la banque' },
+            { type: 'hold', points: [BANK.vault], radius: 6, duration: 9, alarm: true, stars: 2, text: 'Fais sauter le coffre : reste devant la porte' },
+            { type: 'collect', points: BANK.bags, text: 'Prends les sacs dans le coffre' },
+            { type: 'escape', stars: 4, text: 'Sème la police (X ou clic pour tirer)' },
+            { type: 'goto', points: [O(-160, -190)], car: true, stop: true, text: 'Rejoins la planque en voiture' }] },
+  { open: true, nom: 'Fourgon blindé', desc: 'Éperonne le fourgon blindé, ramasse les sacs, échappe-toi.', heure: 22, reward: 4200, time: 190, par: 110, inCar: true, car: 'muscle', rain: true,
+    steps: [{ type: 'catch', model: 'van', color: 0xdedede, speed: 16, text: 'Rattrape et éperonne le fourgon blindé' },
+            { type: 'collect', drop: true, points: [], text: 'Ramasse les sacs tombés du fourgon' },
+            { type: 'escape', stars: 3, text: 'Sème la police' }] },
+  { open: true, nom: 'Cinq étoiles', desc: 'Tiens soixante secondes avec toute la police aux trousses.', heure: 23, reward: 5000, time: 190, par: 110, inCar: true, car: 'sport',
+    steps: [{ type: 'survive', stars: 5, duration: 60, text: 'Survis 60 s à 5 étoiles' },
+            { type: 'escape', stars: 5, text: 'Sème la police' }] },
+  { open: true, nom: 'Le coup du siècle', desc: 'Vole un fourgon, braque la banque, abats les agents, file au port.', heure: 1.5, reward: 9000, time: 520, par: 330, spawn: O(-60, -20),
+    steps: [{ type: 'steal', model: 'van', color: 0x2b3a67, at: O(-71, -30), cap: 0, text: 'Vole le fourgon bleu garé (E)' },
+            { type: 'goto', points: [BANK.front], car: true, stop: true, text: 'Gare-le devant la banque' },
+            { type: 'goto', points: [BANK.door], foot: true, text: 'Descends (E) et entre dans la banque' },
+            { type: 'hold', points: [BANK.vault], radius: 6, duration: 12, alarm: true, stars: 3, text: 'Perce le coffre : reste devant la porte' },
+            { type: 'collect', points: BANK.bags, text: 'Prends les sacs' },
+            { type: 'kill', who: 'cop', n: 4, quota: 3, stars: 4, calm: 3, text: 'Abats 4 policiers pour te frayer un chemin' },
+            { type: 'escape', stars: 3, text: 'Sème la police' },
+            { type: 'goto', points: [O(300, 395)], car: true, stop: true, text: 'Livre le butin au port' }] },
+);
 LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });

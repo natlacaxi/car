@@ -21,6 +21,9 @@ Jeu 3D en ville ouverte, installable (PWA), jouable hors ligne.
 
 Après une mise à jour, change `VERSION` dans `sw.js`.
 
+## Version 6
+Touches ZQSD/WASD/flèches (tous claviers), invites d’action, noms de rues et de quartiers, 4 nouvelles voitures, 16 missions.
+
 ## Version 5
 Carte agrandie (route de ceinture, plage, fête foraine, stade, port, phare, tour radio), vagues, effet de vitesse, voitures garées (`js/districts.js`).
 
@@ -34,3 +37,8 @@ Tremplins et objets renversables (`js/stunts.js`), chocs avec poids, feux tricol
 Nouveaux graphismes, nouvelle conduite (boîte automatique, dérapage, dégâts), deux héros et des dialogues (`js/missions.js`).
 
 Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
+
+## V7 — Pègre
+- Pistolet (X, J ou clic gauche ; bouton 🔫 au tactile), policiers à pied qui tirent, barre de vie, KO.
+- Passants renversés ou abattus, voitures volées (conducteur éjecté), voitures de police destructibles, étoiles de recherche selon les crimes.
+- Banque de Talco visitable (hall, guichets, coffre à ouvrir) et 7 missions « crime » toujours accessibles (niveaux 17 à 23).

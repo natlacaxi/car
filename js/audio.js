@@ -88,6 +88,7 @@ export class Sound {
   door() { this.burst(.12, 500, .5); }
   footstep() { this.burst(.05, 700, .12); }
   jump() { this.tone(240, .2, 'sine', .15, 0, this.fx, 520); }
+  shot() { this.burst(.09, 2200, .5); this.tone(180, .09, 'square', .1, 0, this.fx, 60); }
   yelp() { this.tone(700, .18, 'sawtooth', .06, 0, this.fx, 1100); }
   alert() { this.tone(520, .15, 'sawtooth', .12); this.tone(390, .25, 'sawtooth', .12, .15); }
   win() { [60, 64, 67, 72, 76].forEach((n, i) => this.tone(NOTE(n), .35, 'square', .12, i * .11)); }

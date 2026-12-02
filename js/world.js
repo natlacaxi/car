@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
+import { buildBank } from './bank.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
@@ -265,6 +266,8 @@ export class World {
       } else if (parking) {
         this.box(mat(0x4d5058), inner - 6, .06, inner - 6, cx, .23, cz);
         for (let t = -18; t <= 18; t += 6) for (const e of [-14, 14]) this.box(white, .2, .04, 8, cx + t, .28, cz + e);
+      } else if (i === 1 && k === -1) {
+        this.bank = buildBank(this, { mat, canvasTexture }, cx, cz);
       } else {
         const downtown = Math.max(Math.abs(i + .5), Math.abs(k + .5)) < 2;
         const split = rnd() < .7 ? 2 : 1, w = 41 / split;
@@ -286,7 +289,7 @@ export class World {
     }
     
     this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
-    this.landmarks = this.extra.landmarks;
+    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z });
 
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
@@ -417,7 +420,7 @@ export class World {
     for (const m of this.signMats) m.emissiveIntensity = .35 + night * 1.3;
     this.lampMat.emissiveIntensity = night * 3.5; this.poolMat.opacity = night * .4;
     this.night = day < .5; this.nightLevel = night;
-    this.extra.update(dt, night, focus);
+    this.extra.update(dt, night, focus); this.bank.update(dt);
     this.stars.material.opacity = Math.max(0, 1 - day * 2.2) * (this.rain ? 0 : 1); this.stars.position.set(focus.x, 0, focus.z);
     this.drops.visible = this.rain;
     if (this.rain) this.drops.position.set(focus.x, -((performance.now() / 25) % 20), focus.z);
