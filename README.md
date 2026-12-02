@@ -42,3 +42,8 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Pistolet (X, J ou clic gauche ; bouton 🔫 au tactile), policiers à pied qui tirent, barre de vie, KO.
 - Passants renversés ou abattus, voitures volées (conducteur éjecté), voitures de police destructibles, étoiles de recherche selon les crimes.
 - Banque de Talco visitable (hall, guichets, coffre à ouvrir) et 7 missions « crime » toujours accessibles (niveaux 17 à 23).
+
+## V8 — Grand Talco Auto
+- 3 tours visitables (parkings) : appartements, escalier, locataires, toit ; hélicoptère sur la tour du centre (E pour piloter, Espace monter, Maj descendre).
+- Bombes (B / 💣) : les tours s'effondrent. Voiture qui explose après trop de chocs. Foules sur les trottoirs.
+- Code Entrée, C, H, Entrée = argent illimité. Campagne géante (js/extras.js).

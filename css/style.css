@@ -125,3 +125,5 @@ select { font: inherit; padding: 6px; border-radius: 8px; }
 .bar.hp { background: #ffffff22; height: 6px; width: 110px; }
 #hp { background: #22c55e; }
 @media (pointer: coarse) { #bFire { right: calc(14px + var(--r)); bottom: calc(100px + var(--b)); } }
+
+#bBomb { right: calc(14px + var(--r, 0px)); bottom: calc(190px + var(--b, 0px)); }

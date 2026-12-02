@@ -13,6 +13,7 @@ import { LEVELS, HEROES } from './missions.js';
 import { initInput, readInput, release, settings } from './input.js';
 import { Stunts } from './stunts.js';
 import { LOW, choice, setQuality } from './quality.js';
+import { createExtras } from './extras.js';
 
 const $ = id => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -238,6 +239,16 @@ function arrest() {
 }
 
 const crime = createCrime({ scene, world, particles, sound, G, getPlayer: () => player, getVehicle: () => vehicle, police, traffic, walkers, setWanted, toast, save, persist, dist });
+const ex = createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer: () => player, damage: n => crime.damagePlayer(n), walkers, setWanted, dist });
+ex.crowds();
+function blowCar() {
+  const c = vehicle; G.wallHits = 0;
+  particles.emit(c.x, 1, c.z, 0xff9b2f, 16, 12, -.4, 1.6); particles.emit(c.x, 1.6, c.z, 0x222222, 12, 6, -.6, 1.8);
+  sound.crash(30); G.shake = .8; crime.damagePlayer(70);
+  if (G.level !== null) return finish(false, 'Ta voiture a explosé.');
+  c.health = 100; c.vx = c.vz = c.speed = 0; vehicle = null; player.group.visible = true;
+  player.x = c.x + Math.cos(c.cap) * 2.6; player.z = c.z - Math.sin(c.cap) * 2.6; toast('💥 La voiture a explosé !');
+}
 function die() {
   if (G.level !== null) return finish(false, 'Tu es à terre.');
   const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose();
@@ -247,6 +258,7 @@ function die() {
 
 /* ---------- Joueur ---------- */
 function toggleVehicle() {
+  if (!vehicle && ex.use()) return sound.door();
   if (vehicle) {
     if (Math.abs(vehicle.speed) > 6 || vehicle.y > .1) return toast('Ralentis pour descendre');
     const c = vehicle;
@@ -274,6 +286,7 @@ function toggleVehicle() {
   sound.door(); G.snapCam = false;
 }
 function walk(dt, ctl) {
+  if (ex.flying) return ex.fly(dt, ctl);
   // Déplacement relatif à la caméra : une flèche fait avancer dans son sens, sans avoir à tourner d'abord
   const mag = Math.min(1, Math.hypot(ctl.x, ctl.y)), run = ctl.boost || mag > .95;
   const a = G.camAngle ?? player.cap, fx = Math.sin(a), fz = Math.cos(a);
@@ -292,8 +305,9 @@ function walk(dt, ctl) {
     const d = dist(c, player);
     if (d < 1.7 && d > .01) { player.x = c.x + (player.x - c.x) / d * 1.7; player.z = c.z + (player.z - c.z) / d * 1.7; }
   }
-  if (ctl.pressed.has('jump') && player.y <= 0) { player.vy = 7; sound.jump(); }
-  player.vy -= 20 * dt; player.y = Math.max(0, player.y + player.vy * dt);
+  const gy = ex.groundAt(player);
+  if (ctl.pressed.has('jump') && player.y <= gy + .01) { player.vy = 7; sound.jump(); }
+  player.vy -= 20 * dt; player.y = Math.max(gy, player.y + player.vy * dt);
   const moved = Math.hypot(player.x - px, player.z - pz) / dt, before = player.phase;
   player.animate(dt, moved * 1.4); aimPose(player, Math.min(1, (player.aim || 0) * 5));
   if (player.y === 0 && moved > 1 && Math.floor(before / Math.PI) !== Math.floor(player.phase / Math.PI)) sound.footstep();
@@ -555,7 +569,7 @@ function updateCamera(dt) {
         const k = Math.max(.15, t - .15); want.x = me.x + (want.x - me.x) * k; want.z = me.z + (want.z - me.z) * k; want.y += (1 - k) * 3; break;
       }
     }
-    const lift = vehicle ? vehicle.y : 0; want.y += lift * .8;
+    const lift = me.y || 0; want.y += lift * .8;
     look.set(me.x + fx * 4, (vehicle ? 1.35 : 1.7) + lift, me.z + fz * 4);
     if (G.snapCam) { camera.position.copy(want); G.snapCam = false; }
     else {
@@ -626,6 +640,7 @@ function placeName(p) {
 }
 function promptText() {
   if (G.mode !== 'play') return '';
+  const hp = ex.prompt(); if (hp) return hp;
   if (vehicle) return Math.abs(vehicle.speed) < 3 && vehicle.y < .1 ? 'E · Descendre' : '';
   const c = [myCar, G.loot, ...traffic, ...police].find(c => c && dist(c, player) < 4.5);
   return c ? (c === myCar ? 'E · Monter dans la voiture' : 'E · Voler la voiture') : '';
@@ -665,6 +680,7 @@ function step(dt) {
   if (p.has('pause')) return pause();
   if (p.has('use')) { toggleVehicle(); skids.lift(); }
   if (p.has('switch')) switchHero();
+  if (p.has('bomb')) ex.bomb(vehicle || player);
   if (p.has('cam')) G.cam = (G.cam + 1) % COUNT_CAMS;
   if (p.has('map')) { G.bigMap = !G.bigMap; $('map').classList.toggle('big', G.bigMap); }
   if (p.has('radio')) toast('📻 ' + sound.changeRadio());
@@ -673,14 +689,14 @@ function step(dt) {
     const i = Math.max(-HALF, Math.min(HALF, Math.round(vehicle.x / CELL)));
     Object.assign(vehicle, { x: node(i) + 3.5, vx: 0, vz: 0, cap: Math.cos(vehicle.cap) >= 0 ? 0 : Math.PI });
   }
-  G.crashCool -= dt;
+  G.crashCool -= dt; G.wallHits = Math.max(0, (G.wallHits || 0) - dt * .5); ex.update(dt);
   if (vehicle) {
     const countdown = G.rival && G.countdown > 0;
     if (!countdown) {
       let hit = 0;
       ctl.assist = save.assist;
       for (let i = 0; i < 3; i++) hit = Math.max(hit, vehicle.drive(dt / 3, ctl, world));
-      if (hit > 6 && G.crashCool <= 0) { impactFx(hit); vehicle.damage(hit); G.crashCool = .6; }
+      if (hit > 6 && G.crashCool <= 0) { impactFx(hit); vehicle.damage(hit); G.crashCool = .6; G.wallHits += hit > 14 ? 2 : 1; if (G.wallHits >= 8) { blowCar(); return; } }
     }
     carContacts();
     vehicle.nitro = Math.min(100, vehicle.nitro + dt * 4);
@@ -739,7 +755,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   document.body.classList.toggle('playing', id === null);
 }
-function menu() { clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; arrow.visible = false; world.rain = false; world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
+function menu() { ex.reset(); clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; arrow.visible = false; world.rain = false; world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
 function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; release(); show('pause'); }
 function resume() { G.mode = 'play'; release(); show(null); sound.init(); }
 function levels() {

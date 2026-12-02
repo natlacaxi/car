@@ -4,6 +4,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
+import { buildCountry } from './extras.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
@@ -64,7 +65,7 @@ export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
     this.solids = new Map();      // obstacles rangés par bloc
-    this.blocks = [];             // rectangles de trottoir, pour les passants
+    this.blocks = []; this.limit = 1600;             // rectangles de trottoir, pour les passants
     this.time = 10; this.rain = false;
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
@@ -97,8 +98,9 @@ export class World {
         hit = { x: dx, z: dz };
       }
     }
-    for (const a of ['x', 'z']) if (Math.abs(p[a]) > LIMIT) {
-      const s = Math.sign(p[a]); p[a] = s * LIMIT; hit = { x: a === 'x' ? -s : 0, z: a === 'z' ? -s : 0 };
+    if (Math.abs(p.x) < 420 && p.z > 410) { p.z = 410; hit = { x: 0, z: -1 }; }
+    for (const a of ['x', 'z']) if (Math.abs(p[a]) > this.limit) {
+      const s = Math.sign(p[a]); p[a] = s * this.limit; hit = { x: a === 'x' ? -s : 0, z: a === 'z' ? -s : 0 };
     }
     return hit;
   }
@@ -289,6 +291,7 @@ export class World {
     }
     
     this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
+    buildCountry(this, { mat, rnd, node });
     this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z });
 
     const instance = (geo, material, list, place, shadow = true) => {

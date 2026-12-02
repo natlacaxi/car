@@ -1,7 +1,7 @@
 // Clavier, tactile (joystick + boutons) et manette
 const keys = {}, held = {}, pressed = new Set(), stick = { x: 0, y: 0 };
 // Les lettres sont lues par leur caractère (clavier AZERTY ou QWERTY) : Z/W avancer, Q/A gauche, S reculer, D droite
-const ACTIONS = { e: 'use', f: 'use', tab: 'switch', t: 'switch', c: 'cam', h: 'horn', n: 'radio', r: 'reset', m: 'map', escape: 'pause', p: 'pause', ' ': 'jump' };
+const ACTIONS = { e: 'use', f: 'use', tab: 'switch', t: 'switch', c: 'cam', h: 'horn', n: 'radio', r: 'reset', m: 'map', b: 'bomb', escape: 'pause', p: 'pause', ' ': 'jump' };
 const MOVE = { z: 'up', w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', q: 'left', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' };
 
 export const settings = { autoGas: false, touch: false };
