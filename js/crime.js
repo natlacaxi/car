@@ -201,5 +201,5 @@ export function createCrime(ctx) {
     for (const j of jackPool || []) { j.t = 0; j.group.visible = false; }
     cool = spawnCool = streakT = streak = hurtT = 0; state.hurt = 0;
   }
-  return Object.assign(state, { fire, hitWalkers, hitCops, jack, update, reset, damagePlayer, explode });
+  return Object.assign(state, { fire, hitWalkers, hitCops, jack, update, reset, damagePlayer, explode, killCop });
 }

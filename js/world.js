@@ -4,6 +4,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
+import { buildCivic, buildGarage } from './civic.js';
 import { buildCountry } from './extras.js';
 import { buildCountry2 } from './country.js';
 
@@ -75,10 +76,10 @@ export class World {
     this.sky();
   }
   key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
-  addSolid(minX, maxX, minZ, maxZ, h) {
+  addSolid(minX, maxX, minZ, maxZ, h, y0, y1) {
     const k = this.key((minX + maxX) / 2, (minZ + maxZ) / 2);
     if (!this.solids.has(k)) this.solids.set(k, []);
-    this.solids.get(k).push({ minX, maxX, minZ, maxZ, h });
+    this.solids.get(k).push({ minX, maxX, minZ, maxZ, h, y0, y1 });
   }
   // Repousse un cercle hors des obstacles ; renvoie la normale du choc
   collide(p, r) {
@@ -86,6 +87,7 @@ export class World {
     const bx = Math.floor(p.x / CELL), bz = Math.floor(p.z / CELL);
     for (let i = bx - 1; i <= bx + 1; i++) for (let j = bz - 1; j <= bz + 1; j++) {
       for (const s of this.solids.get(i + ',' + j) || []) {
+        if (s.y0 !== undefined && ((p.y || 0) < s.y0 || (p.y || 0) > s.y1)) continue;   // obstacles réservés à un étage
         const cx = Math.max(s.minX, Math.min(p.x, s.maxX)), cz = Math.max(s.minZ, Math.min(p.z, s.maxZ));
         let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
         if (d2 >= r * r) continue;
@@ -153,16 +155,16 @@ export class World {
     const yellow = mat(0xf2c53d), white = mat(0xdedede), iron = mat(0x24262b, { metalness: .6, roughness: .4 });
     for (let i = -HALF; i <= HALF; i++) for (let k = -HALF; k < HALF; k++) {
       for (let t = 13; t < CELL - 10; t += 7) {
-        this.box(yellow, .22, .02, 3.5, node(i), .02, node(k) + t); this.box(yellow, 3.5, .02, .22, node(k) + t, .02, node(i));
+        this.box(yellow, .22, .03, 3.5, node(i), .075, node(k) + t); this.box(yellow, 3.5, .03, .22, node(k) + t, .075, node(i));
       }
       for (let u = -5; u <= 5; u += 2) for (const e of [9, CELL - 9]) {
-        this.box(white, .9, .02, 2.6, node(i) + u, .025, node(k) + e); this.box(white, 2.6, .02, .9, node(k) + e, .025, node(i) + u);
+        this.box(white, .9, .03, 2.6, node(i) + u, .075, node(k) + e); this.box(white, 2.6, .03, .9, node(k) + e, .075, node(i) + u);
       }
       for (const side of [-1, 1]) {
-        this.box(white, .15, .02, CELL - 22, node(i) + side * 6.3, .02, node(k) + CELL / 2);
-        this.box(white, CELL - 22, .02, .15, node(k) + CELL / 2, .02, node(i) + side * 6.3);
+        this.box(white, .15, .03, CELL - 22, node(i) + side * 6.3, .075, node(k) + CELL / 2);
+        this.box(white, CELL - 22, .03, .15, node(k) + CELL / 2, .075, node(i) + side * 6.3);
       }
-      this.put(iron, new THREE.CylinderGeometry(.7, .7, .03, 16), node(i) + 3.5, .025, node(k) + 22 + rnd() * 20);
+      this.put(iron, new THREE.CylinderGeometry(.7, .7, .03, 16), node(i) + 3.5, .075, node(k) + 22 + rnd() * 20);
     }
 
     const paving = canvasTexture(256, (g, s) => {
@@ -271,6 +273,14 @@ export class World {
         for (let t = -18; t <= 18; t += 6) for (const e of [-14, 14]) this.box(white, .2, .04, 8, cx + t, .28, cz + e);
       } else if (i === 1 && k === -1) {
         this.bank = buildBank(this, { mat, canvasTexture }, cx, cz);
+      } else if ((i === -1 && k === 0) || (i === 1 && k === 0) || (i === -2 && k === -1)) {
+        (this.civic ||= []).push(buildCivic(this, { mat, canvasTexture }, i === -1 ? 'hopital' : i === 1 ? 'police' : 'mairie', cx, cz));
+      } else if (i === 0 && k === 1) {
+        this.depot = { x: cx, z: cz }; this.box(mat(0x4a4d55), inner - 4, .06, inner - 4, cx, .23, cz);
+        for (let t = -18; t <= 18; t += 9) this.box(white, .2, .04, 14, cx + t, .28, cz - 4);
+        this.box(mat(0x1d4ed8), 14, 4, .4, cx, 2.2, cz + 24, true);
+      } else if ((i === -2 && k === 0) || (i === -1 && k === -2)) {
+        (this.garages ||= []).push(buildGarage(this, { mat, canvasTexture }, cx, cz, i === -2 ? 'A' : 'B'));
       } else {
         const downtown = Math.max(Math.abs(i + .5), Math.abs(k + .5)) < 2;
         const split = rnd() < .7 ? 2 : 1, w = 41 / split;
@@ -294,7 +304,9 @@ export class World {
     this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
     buildCountry(this, { mat, rnd, node });
     const c2 = buildCountry2(this, { mat, rnd });
-    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z }, ...c2.landmarks);
+    { const base = this.heightAt;   // les parkings à étages ajoutent leurs planchers au relief
+      this.heightAt = (x, z, y = 0) => { for (const g of this.garages || []) { const h = g.heightAt(x, z, y); if (h !== null) return h; } return base(x, z); }; }
+    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z }, ...(this.civic || []).map(c => ({ name: c.name, x: c.pos.x, z: c.pos.z })), { name: 'Dépôt bus & camions', x: this.depot.x, z: this.depot.z }, ...(this.garages || []).map(g => ({ name: g.name, x: g.pos.x, z: g.pos.z })), ...c2.landmarks);
 
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();

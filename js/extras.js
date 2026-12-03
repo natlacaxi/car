@@ -61,6 +61,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
   const Mt = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o });
   const doorM = Mt(0x6b4a2f), glassDoor = Mt(0x9ed0e6, { transparent: true, opacity: .4, roughness: .1, metalness: .4 }), stoneM = Mt(0xb9b4a8), dark = Mt(0x2b2e35), white = Mt(0xf2f2f2), wood = Mt(0x7a5232);
   const bedM = Mt(0x3f5f7a), sofa = Mt(0x7a3f3f), rug = Mt(0xa4503f), green = Mt(0x3c7d34), screen = new THREE.MeshBasicMaterial({ color: 0x3a6fd8 }), lightM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+  const frameM = Mt(0x3b2a1a), artM = [Mt(0xd9534f), Mt(0x4a90d9), Mt(0xe6b800)];
   const floors = { chambre: Mt(0xb59a7a), salon: Mt(0x8a6a45), cuisine: Mt(0xd8d2c4), bain: Mt(0x9fc3d6), bureau: Mt(0x6b6f78) };
   const add = (g, m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const solid = (t, x0, x1, z0, z1, h = 30) => { world.addSolid(t.x + x0, t.x + x1, t.z + z0, t.z + z1, h); t.solids.push(world.solids.get(world.key(t.x + (x0 + x1) / 2, t.z + (z0 + z1) / 2)).at(-1)); };
@@ -91,6 +92,14 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     const furnish = (type, cx, cz, hw, hd, f) => {
       const b = (m, sx, sy, sz, dx, dy, dz) => bx(m, sx, sy, sz, cx + dx, f + dy, cz + dz);
       b(floors[type], hw * 2 - .3, .06, hd * 2 - .3, 0, 0, 0); b(lightM, 2, .08, 2, 0, 5.9, 0);
+      // Détails communs : plinthes, tableau, plafonnier encadré
+      for (const sg of [-1, 1]) { b(wood, hw * 2 - .5, .22, .08, 0, .12, sg * (hd - .2)); b(wood, .08, .22, hd * 2 - .5, sg * (hw - .2), .12, 0); }
+      b(frameM, 1.5, 1, .06, 0, 3.4, -hd + .32); b(artM[(Math.abs(Math.round(cx + cz)) % 3)], 1.3, .8, .07, 0, 3.4, -hd + .33); b(frameM, 2.6, .12, 2.6, 0, 5.95, 0);
+      if (type === 'salon') { b(wood, .5, 2.4, 2.6, hw - .5, 1.2, 0); for (let k = 0; k < 6; k++) b(artM[k % 3], .12, .5, .4, hw - .8, .9 + (k % 3) * .7, -.9 + Math.floor(k / 3) * 1.8); b(dark, .1, 1.7, .1, -hw + .8, .85, hd - .8); b(lightM, .55, .4, .55, -hw + .8, 1.8, hd - .8); }
+      if (type === 'cuisine') { b(wood, 1.7, .8, 1.7, -hw + 2.2, .4, hd - 2); for (const [ex2, ez] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b(wood, .5, .5, .5, -hw + 2.2 + ex2 * 1.3, .25, hd - 2 + ez * 1.3); b(metal, 1.4, .6, .8, 0, 3.2, -hd + .7); b(white, hw * 2 - 1.8, 1, .6, 0, 2.8, -hd + .5); }
+      if (type === 'chambre') { for (const sg of [-1, 1]) { b(wood, .6, .55, .6, -hw + 2.4 + sg * 1.6, .3, -hd + .6); b(lightM, .35, .35, .35, -hw + 2.4 + sg * 1.6, .85, -hd + .6); } b(artM[1], 1.2, 1.3, .12, hw - 1.4, 2.4, hd - .35); }
+      if (type === 'bain') { b(glassDoor, 1.5, .9, .05, 0, 2.3, -hd + .3); b(glassDoor, 1.7, 2.3, .06, hw - 1.3, 1.15, -hd + 2.1); b(white, .55, .7, .55, hw - 1, .4, hd - 1); }
+      if (type === 'bureau') { b(wood, .5, 2.2, 2.6, -hw + .5, 1.1, 0); for (let k = 0; k < 5; k++) b(artM[k % 3], .12, .5, .4, -hw + .85, .8 + (k % 3) * .7, -.8 + Math.floor(k / 3) * 1.6); b(dark, .8, .1, .8, 0, .6, -hd + 2.3); }
       if (type === 'chambre') { b(bedM, 2.2, .55, 3.4, -hw + 2.4, .3, -hd + 2.3); b(white, 2, .22, 1, -hw + 2.4, .7, -hd + .9); b(wood, 1, .6, .8, -hw + 4, .3, -hd + 1); b(wood, 2.6, 3, .8, hw - 2, 1.5, -hd + .8); b(rug, 4, .02, 3, 0, .05, 1); }
       else if (type === 'salon') { b(sofa, 3.6, .9, 1.2, 0, .45, hd - 1.2); b(wood, 2.2, .45, 1.1, 0, .22, .2); b(rug, 5, .02, 3.4, 0, .05, .2); b(dark, 2.4, 1.2, .3, 0, 1.1, -hd + .5); b(screen, 2.1, 1, .1, 0, 1.1, -hd + .72); b(green, .7, 1.6, .7, hw - 1, .8, hd - 1); b(sofa, 1.2, .9, 2.6, -hw + 1.2, .45, 0); }
       else if (type === 'cuisine') { b(white, hw * 2 - 1.6, .95, .9, 0, .48, -hd + .6); b(white, 1.2, 2.2, 1, hw - 1.1, 1.1, hd - 1.1); b(wood, 2.4, .8, 1.4, 0, .4, .9); for (const e of [-1, 1]) b(dark, .6, .5, .6, e * 1.7, .25, .9); }
@@ -126,7 +135,18 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
       }
     });
     bx(wall, 28, 1, 28, 0, ROOF - .5, 0);
-    const ramp = mesh(slab, 3.6, .4, Math.hypot(26, 28), -11, 14.15, 0); ramp.rotation.x = Math.atan2(28, 26);
+    // Escalier : vraies marches (nez de marche métallique), limons latéraux, mains courantes, paliers colorés à chaque étage
+    { const N = 56, run = 26 / N, rise = 28 / 26, tread = Mt(0x9a948a, { roughness: .9 }), nose = Mt(0xd8a21a), limon = Mt(0x3a3d45);
+      for (let i = 0; i < N; i++) {
+        const dz = 13 - (i + .5) * run, top = (13 - dz) * rise;
+        bx(tread, 3.4, .5, run + .02, -11, top - .25, dz); bx(nose, 3.4, .07, .1, -11, top + .01, dz + run / 2 - .05);
+        if (i % 4 === 0) for (const e of [-1, 1]) bx(metal, .07, 1.05, .07, -11 + e * 1.66, top + .5, dz);
+      }
+      for (const e of [-1, 1]) {
+        const lim = mesh(limon, .18, .6, Math.hypot(26, 28), -11 + e * 1.8, 14, 0); lim.rotation.x = Math.atan2(28, 26);
+        const rail = mesh(metal, .09, .09, Math.hypot(26, 28), -11 + e * 1.66, 14 + 1.05, 0); rail.rotation.x = Math.atan2(28, 26);
+      }
+      FLOORS.slice(1).forEach(f => { bx(nose, 3.4, .04, 1.1, -11, f + .02, 13 - f * 26 / 28 + .6); }); }
     if (heli) {                                                           // hélicoptère sur le toit
       const h = new THREE.Group(); t.heli = h; h.position.set(x + 2, ROOF, z - 3);
       add(h, new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: .4, metalness: .3 }), 2.4, 2.2, 5, 0, 1.6, 0);
@@ -148,7 +168,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
   // Hauteur du sol : escalier, étages ou sol
   state.groundAt = p => {
     for (const t of towers) if (!t.dead && Math.abs(p.x - (t.x - 11)) < 3.2 && p.z > t.z + 13.5 && p.z < t.z + 18.9 && p.y < 1.5) return p.z < t.z + 17.5 ? .3 : .15;
-    const t = inTower(p.x, p.z); if (!t) return world.heightAt(p.x, p.z);
+    const t = inTower(p.x, p.z); if (!t) return world.heightAt(p.x, p.z, p.y || 0);
     const dx = p.x - (t.x - 11), dz = p.z - t.z;
     if (Math.abs(dx) < 1.8 && Math.abs(dz) < 13) return Math.max(.3, Math.min(ROOF, (13 - dz) * 28 / 26));
     return [...FLOORS, ROOF].filter(f => f <= p.y + 1.5).at(-1);
@@ -211,8 +231,8 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     particles.emit(t.x, 8, t.z, 0xff9b2f, 24, 16, -.3, 3);
   };
   function boom(x, z) {
-    explode(x, 1, z, 3.2); setWanted(Math.max(G.wanted, 3));
-    const pl = P(); if (!state.flying) { const d = Math.hypot(pl.x - x, pl.z - z); if (d < 22) damage(Math.round(75 * (1 - d / 22))); }
+    explode(x, 1, z, 3.2); setWanted(Math.max(G.wanted, 3)); state.onBoom?.(x, z);
+    const pl = P(); if (!state.flying) { const d = Math.hypot(pl.x - x, pl.z - z); if (d < 8) damage(60); }
     for (const w of walkers) if (w.down <= 0 && Math.hypot(w.x - x, w.z - z) < 24) { w.hit((w.x - x) * .9, (w.z - z) * .9, true); save.money += 30; }
     for (const t of towers) if (Math.hypot(t.x - x, t.z - z) < 26) sink(t);
     persist();
@@ -229,7 +249,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
   state.use = () => {
     if (!state.flying && V.use()) return true;
     if (state.flying) { if (state.heli.position.y - state.groundAt(state.heli.position) < 3) { land(); return true; } toast('Pose-toi pour descendre'); return true; }
-    if (near()) { state.flying = true; P().group.visible = false; state.alt = ROOF; state.sp = 0; state.hd = 0; toast('🚁 Maj = descendre · Espace = monter · ZQSD = piloter'); return true; }
+    if (near()) { setWanted(5); state.flying = true; P().group.visible = false; state.alt = ROOF; state.sp = 0; state.hd = 0; toast('🚁 Maj = descendre · Espace = monter · ZQSD = piloter'); return true; }
     return false;
   };
   state.prompt = () => state.flying ? 'E · Atterrir' : V.prompt() || near() ? 'E · Piloter l’hélicoptère' : '';

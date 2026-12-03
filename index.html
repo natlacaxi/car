@@ -18,7 +18,7 @@
 <body>
 <div id="loading"><div><img class="logo" src="logo.png" alt="Grand Talco Auto VI"><p>Construction de la ville…</p></div></div>
 
-<div id="rush"></div><div id="hurt"></div>
+<div id="fade"></div><div id="rush"></div><div id="hurt"></div>
 <div id="hud">
   <div id="mission" class="glass"><b id="objective"></b><span id="info"></span><span id="timer"></span></div>
   <div id="topright"><canvas id="map" width="300" height="300" data-tap="map"></canvas><div id="money"></div><div id="stars"></div><div class="bar"><i id="bust"></i></div><div class="bar hp"><i id="hp"></i></div></div>
@@ -38,6 +38,7 @@
     <button id="bRev" class="carOnly" data-hold="rev">▼<small>Frein</small></button>
     <button id="bBrake" class="carOnly" data-hold="brake">🅿️<small>Drift</small></button>
     <button id="bBomb" data-tap="bomb" aria-label="Poser une bombe">💣</button>
+    <button id="bPunch" class="footOnly" data-tap="punch" aria-label="Frapper">👊<small>Frapper</small></button>
     <button id="bFire" data-hold="fire" aria-label="Tirer">🔫<small>Tir</small></button>
     <button id="bBoost" class="carOnly" data-hold="boost">🔥<small>Nitro</small></button>
     <button id="bHorn" class="carOnly" data-tap="horn">📣</button>
@@ -66,7 +67,7 @@
   <label>Volant tactile à flèches <input type="checkbox" id="arrows"></label>
   <label>Accélération automatique (tactile) <input type="checkbox" id="autoGas"></label>
   <button id="full">⛶ Plein écran</button>
-  <div class="help glass"><b>Clavier</b><br>ZQSD / flèches : bouger · E : monter/descendre<br>Espace : saut / frein à main · Maj : courir / nitro<br>X ou clic : tirer (aussi en voiture) · B : bombe · carte (M) : touche la carte pour choisir une destination · C : caméra · T : changer de héros · M : carte · N : radio · H : klaxon<br>B : poser une bombe · R : replacer · Échap : pause<br>Code : Entrée, C, H, Entrée = argent illimité<br><b>Manette</b> et <b>tactile</b> pris en charge.</div>
+  <div class="help glass"><b>Clavier</b><br>ZQSD / flèches : bouger · E : monter/descendre<br>Espace : saut / frein à main · Maj : courir / nitro<br>X ou clic : tirer (aussi en voiture) · V : frapper · clic droit + glisser (ou un doigt) : caméra à 360° · molette : zoom · B : bombe · carte (M) : touche la carte pour choisir une destination · C : caméra · T : changer de héros · M : carte · N : radio · H : klaxon<br>B : poser une bombe · R : replacer · Échap : pause<br>Code : Entrée, C, H, Entrée = argent illimité<br><b>Manette</b> et <b>tactile</b> pris en charge.</div>
   <button id="erase">🗑 Effacer la progression</button>
   <button data-back>← Retour</button>
 </section>

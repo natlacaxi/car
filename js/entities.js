@@ -20,6 +20,10 @@ export const MODELS = {
   gt:       { nom: 'Supercar GT', prix: 8000, color: 0xfacc15, max: 74, acc: 17, grip: 38, drift: .4, w: 2.25, l: 4.6, cab: [.3, -1.55, -.4, -1, 1.38] },
   van:      { nom: 'Fourgon', color: 0xe5e7eb, max: 38, acc: 8, grip: 21, drift: .1, w: 2.15, l: 5.3, cab: [1.95, -2.2, 1.3, -2.1, 2.25] },
   taxi:     { nom: 'Taxi', color: 0xf5b700, max: 42, acc: 9.5, grip: 25, drift: .15, w: 2.1, l: 4.5, cab: [.85, -1.4, .3, -.95, 1.78] },
+  ambulance:{ nom: 'Ambulance', color: 0xf8fafc, max: 44, acc: 9, grip: 22, drift: .1, w: 2.2, l: 5.4, cab: [1.95, -2.4, 1.3, -2.3, 2.3] },
+  bus:      { nom: 'Bus', color: 0xf2b705, max: 30, acc: 5.5, grip: 17, drift: .05, w: 2.6, l: 11, cab: [5, -5.2, 4.6, -5, 3.1] },
+  camion:   { nom: 'Camion', color: 0x2563eb, max: 32, acc: 6, grip: 17, drift: .05, w: 2.5, l: 8.4, cab: [4.1, -1.8, 3.5, -1.6, 2.9] },
+  moto:     { nom: 'Moto', color: 0xdc2626, max: 60, acc: 15, grip: 34, drift: .3, w: .9, l: 2.3, cab: [.5, -.9, .2, -.5, 1.3] },
   police:   { nom: 'Police', color: 0xf1f5f9, max: 50, acc: 12, grip: 28, drift: .2, w: 2.15, l: 4.6, cab: [.85, -1.4, .3, -.95, 1.76] },
 };
 
@@ -135,12 +139,19 @@ export class Car {
     add(g.chrome, mat(0xdfe4ea, { metalness: 1, roughness: .18 }));
     add(g.heads, this.head); add(g.tails, this.tail);
     if (type === 'taxi') add(boxAt(.9, .26, .36, 0, g.top + .2, g.mid), mat(0xffffff, { emissive: 0xffcc33, emissiveIntensity: .8 }));
+    if (type === 'ambulance') {
+      for (const s of [-1, 1]) { add(boxAt(.05, .9, .9, s * (w / 2 + .005), 1.3, -.2), mat(0xd62839)); add(boxAt(.05, .25, .9, s * (w / 2 + .01), 1.3, -.2), mat(0xffffff)); }
+      this.lights = [0xff2020, 0x2050ff].map((c, i) => add(boxAt(.55, .18, .34, i ? .34 : -.34, g.top + .16, g.mid), new THREE.MeshStandardMaterial({ color: c, emissive: c })));
+    }
+    if (type === 'bus') for (let k = 0; k < 6; k++) for (const s of [-1, 1]) add(boxAt(.05, .8, 1.2, s * (w / 2 + .01), 1.9, -4.2 + k * 1.6), mat(0x2a4566, { metalness: .9, roughness: .05 }));
+    if (type === 'camion') add(boxAt(w - .1, 2.4, 5.2, 0, 2.2, -2.2), mat(0xe5e7eb, { roughness: .6 }), true);
+    if (type === 'moto') { add(boxAt(.9, .08, .08, 0, 1.2, .55), mat(0x111111)); add(boxAt(.4, .7, .3, 0, 1.15, -.3), mat(0x1c3d7a)); }
     if (type === 'police') {
       for (const s of [-1, 1]) add(boxAt(.05, .3, l * .3, s * (w / 2 + .005), .82, -.1), mat(0x16327a));
       this.lights = [0xff2020, 0x2050ff].map((c, i) => add(boxAt(.55, .18, .34, i ? .34 : -.34, g.top + .16, g.mid), new THREE.MeshStandardMaterial({ color: c, emissive: c })));
     }
     this.wheels = []; this.fronts = [];
-    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    for (const [sx, sz] of (type === 'moto' ? [[0, 1], [0, -1]] : [[-1, 1], [1, 1], [-1, -1], [1, -1]])) {
       const pivot = new THREE.Group(), wheel = new THREE.Group();
       pivot.position.set(sx * (w / 2 - .12), .47, sz * g.wz); this.group.add(pivot); pivot.add(wheel);
       const t = new THREE.Mesh(tireGeo, mat(0x0d0e11, { roughness: .95 })); t.castShadow = true; wheel.add(t);
@@ -232,7 +243,7 @@ export class Car {
     this.speed = forward;
 
     // Tremplins : on monte par le bas, les côtés hauts se comportent comme un mur
-    const ramp = rampAt(this.x, this.z), th = world.heightAt(this.x, this.z);
+    const ramp = rampAt(this.x, this.z), th = world.heightAt(this.x, this.z, this.y);
     let wall = 0;
     if (ramp.h - this.y > .75) {
       wall = Math.hypot(this.vx, this.vz) * .5;
@@ -243,7 +254,7 @@ export class Car {
       this.tilt = -Math.atan2(ramp.r.h, ramp.r.len) * align;
     } else if (this.y > th + .06) {
       this.vy = Math.max(0, Math.min(this.vy, 16)); this.takeoff = { x: this.x, z: this.z };
-    } else { this.y = th; this.vy = 0; const sx = Math.sin(this.cap) * 2, sz = Math.cos(this.cap) * 2; this.tilt = th > .05 ? -Math.atan2(world.heightAt(this.x + sx, this.z + sz) - world.heightAt(this.x - sx, this.z - sz), 4) : 0; }
+    } else { this.y = th; this.vy = 0; const sx = Math.sin(this.cap) * 2, sz = Math.cos(this.cap) * 2; this.tilt = th > .05 ? -Math.atan2(world.heightAt(this.x + sx, this.z + sz, this.y) - world.heightAt(this.x - sx, this.z - sz, this.y), 4) : 0; }
 
     let impact = wall;
     // Trois cercles suivent la longueur de la voiture
@@ -272,7 +283,7 @@ export class Car {
     this.drift = false; this.boosting = false; this.braking = false;
     const p = { x: this.x, z: this.z };
     if (this.y < 3 && world.collide(p, 1.2)) { this.x = p.x; this.z = p.z; this.vx *= .4; this.vz *= .4; }
-    const ground = Math.max(rampAt(this.x, this.z).h, world.heightAt(this.x, this.z));
+    const ground = Math.max(rampAt(this.x, this.z).h, world.heightAt(this.x, this.z, this.y));
     if (this.y <= ground) {
       this.landed = { air: this.air, length: this.takeoff ? Math.hypot(this.x - this.takeoff.x, this.z - this.takeoff.z) : 0, force: -this.vy };
       this.y = ground; this.vy = 0; this.air = 0; this.tilt = 0; this.body.position.y = -.22;
@@ -460,6 +471,7 @@ export class Walker extends Person {
   update(dt, car) {
     let scared = false;
     if (this.down > 0) { this.lie(dt); return false; }
+    if (this.brain) { const r = this.brain(dt, car); if (r !== undefined) return r; }
     if (car && Math.abs(car.speed) < 6) this.dodges = Math.random() < .55;
     if (this.dodges !== false && car && Math.abs(car.speed) > 7 && Math.hypot(car.x - this.x, car.z - this.z) < 4.2 && this.jump <= 0) {
       const a = Math.atan2(this.x - car.x, this.z - car.z);
@@ -524,7 +536,7 @@ export class SkidMarks {
     if (d < .05 || d > 4) return;
     const ox = -dz / d * .17, oz = dx / d * .17;
     const q = [[a.x + ox, a.z + oz], [a.x - ox, a.z - oz], [b.x + ox, b.z + oz], [a.x - ox, a.z - oz], [b.x - ox, b.z - oz], [b.x + ox, b.z + oz]];
-    q.forEach(([px, pz], i) => this.pos.set([px, .045, pz], this.n * 18 + i * 3));
+    q.forEach(([px, pz], i) => this.pos.set([px, .11, pz], this.n * 18 + i * 3));
     this.n = (this.n + 1) % this.count; this.mesh.geometry.attributes.position.needsUpdate = true;
   }
   lift() { this.last = [null, null]; }

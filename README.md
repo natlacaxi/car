@@ -60,3 +60,15 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Itinéraire tracé sur la carte (plus de flèche jaune) ; touche la grande carte pour choisir une destination.
 - Montagne praticable (Mont Talco) avec route en spirale, forêts, 11 villes, 3 autoroutes, lacs, aéroport, voies ferrées + trains aléatoires (ils écrasent !).
 - Tir depuis la voiture (X / bouton 🔫) avec aide à la visée. Logo et icônes arrondies à la racine : logo.png, favicon*.png, apple-touch-icon.png.
+
+## Version 15 : la ville des services
+- **Caméra à 360°** : clic droit + glisser (souris), un doigt sur la scène (tactile), molette ou pincement pour zoomer. En voiture, la caméra revient derrière toi toute seule.
+- **Poings** : touche V (ou bouton 👊). Les passants fuient ou ripostent ; après trois coups ils tombent K.-O.
+- **Accrochages** : percuter une voiture fait sortir le conducteur furieux. Fuis, sinon il te frappe ; tu peux le frapper (V) ou le tirer (X).
+- **Hôpital, commissariat (avec parking de voitures de police), mairie** : tous visitables, avec personnel et patients. Si ta voiture explose (ou une bombe tout près), tu meurs et tu te réveilles à l'hôpital.
+- **Services** : au volant d'une voiture de police, d'une ambulance ou d'un taxi (en mode libre), des appels radio apparaissent (poursuite, tapage, blessé, client…).
+- **Parkings à étages** (A et B) : 3 niveaux, deux rampes, voitures garées. **Dépôt** de bus, camions et motos.
+- **Avion et bateau** pilotables (aéroport à l'est, port au sud-est) ; voler avion, hélicoptère ou bateau = 5 étoiles.
+- Bombes : déflagration énorme, encore plus dans un parking ou un bâtiment ; les voitures voisines sautent.
+- Escaliers des tours refaits (vraies marches, rampes), appartements plus détaillés, marquages routiers sans scintillement.
+- 5 nouvelles missions : Garde aux urgences, Patrouille de police, Ligne de bus 7, Poids lourd, Bagarre de rue.

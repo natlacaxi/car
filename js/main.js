@@ -15,6 +15,7 @@ import { Stunts } from './stunts.js';
 import { LOW, choice, setQuality } from './quality.js';
 import { createExtras } from './extras.js';
 import { planRoute, routeLength } from './route.js';
+import { createV15 } from './v15.js';
 
 const $ = id => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -29,7 +30,7 @@ const persist = () => { try { localStorage.setItem('talco-city', JSON.stringify(
 const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, 1, .3, 1400);
+const camera = new THREE.PerspectiveCamera(62, 1, .5, 1800);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Reflets réalistes (peinture des voitures, vitres) : environnement ciel + sol généré, très léger
@@ -129,6 +130,7 @@ let toastTimer;
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 
 function clearActors() {
+  v15.reset();
   crime.reset(); world.bank.reset(); G.copWant = null;
   for (const c of [...traffic, ...police]) c.remove();
   traffic.length = police.length = 0;
@@ -248,6 +250,9 @@ function arrest() {
 const crime = createCrime({ scene, world, particles, sound, G, getPlayer: () => player, getVehicle: () => vehicle, police, traffic, walkers, setWanted, toast, save, persist, dist });
 const ex = createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer: () => player, damage: n => crime.damagePlayer(n), walkers, setWanted, dist, giveCar });
 ex.crowds();
+function forceExit() { if (vehicle) { vehicle.vx = vehicle.vz = vehicle.speed = 0; vehicle = null; } player.group.visible = true; v15.craft = null; }
+const v15 = createV15({ scene, world, particles, sound, G, save, persist, toast, walkers, traffic, police, crime, ex, getPlayer: () => player, getVehicle: () => vehicle, setWanted, dist, Route, blowPlayerCar: () => blowCar(60), forceExit });
+ex.onBoom = (x, z) => v15.shockwave(x, z);
 function giveCar(id, x, z, cap) { myCar?.remove(); myCar = new Car(scene, id, x, z, cap); myCar.nitro = 100; }
 const wreck = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, 4.4), new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1 })); wreck.visible = false; scene.add(wreck);
 function blowCar(dmg = 45) {
@@ -259,9 +264,11 @@ function blowCar(dmg = 45) {
   player.x = c.x + Math.cos(c.cap) * 3; player.z = c.z - Math.sin(c.cap) * 3; player.y = ex.groundAt({ x: player.x, z: player.z, y: 0 }); player.vy = 0;
   G.wreck = 3; wreck.position.set(c.x, c.y + .45, c.z); wreck.rotation.y = c.cap; wreck.visible = true;
   toast(`💥 Voiture détruite — dépanneuse (${fee} $)`);
+  crime.damagePlayer(999);   // l'explosion est fatale : réveil à l'hôpital
 }
 function die() {
   if (G.level !== null) return finish(false, 'Tu es à terre.');
+  if (G.level === null) return v15.knockout();
   const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose();
   crime.reset(); G.hp = 100; G.wanted = 0; G.copWant = null; Object.assign(player, { x: 12, z: 24, y: 0 }); G.snapCam = true;
   toast(`KO ! Hôpital : ${fee} $`);
@@ -292,6 +299,7 @@ function syncTrack() {
   else if (!want && !carTrack.paused) carTrack.pause();
 }
 function toggleVehicle() {
+  if (v15.use()) return;
   if (!vehicle && ex.use()) return sound.door();
   if (vehicle) {
     if (Math.abs(vehicle.speed) > 6 || vehicle.y > .1) return toast('Ralentis pour descendre');
@@ -303,9 +311,10 @@ function toggleVehicle() {
     }
     c.vx = c.vz = c.speed = 0; c.braking = false; player.cap = c.cap; G.footCam = c.cap; player.group.visible = true; vehicle = null;
   } else {
-    const near = [myCar, G.loot, ...traffic, ...police].filter(c => c && dist(c, player) < 4.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
+    const near = [myCar, G.loot, ...traffic, ...police, ...v15.parked].filter(c => c && dist(c, player) < 4.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
     if (!near) return toast('Approche-toi d’une voiture');
     if (near !== myCar) {
+      v15.takeParked(near);
       const civil = traffic.includes(near), cop = police.includes(near);
       for (const list of [traffic, police]) { const i = list.indexOf(near); if (i >= 0) list.splice(i, 1); }
       if (civil) { crime.jack(near); toast('🚗 Voiture volée !'); }
@@ -320,10 +329,11 @@ function toggleVehicle() {
   sound.door(); G.snapCam = false;
 }
 function walk(dt, ctl) {
+  if (v15.craft) return v15.fly(dt, ctl);
   if (ex.flying) return ex.fly(dt, ctl);
   // Déplacement relatif à la caméra : une flèche fait avancer dans son sens, sans avoir à tourner d'abord
   const mag = Math.min(1, Math.hypot(ctl.x, ctl.y)), run = ctl.boost || mag > .95;
-  const a = G.camAngle ?? player.cap, fx = Math.sin(a), fz = Math.cos(a);
+  const a = (G.camAngle ?? player.cap) + v15.yaw, fx = Math.sin(a), fz = Math.cos(a);
   const dx = fx * ctl.y - fz * ctl.x, dz = fz * ctl.y + fx * ctl.x;
   const shooting = ctl.fire || (player.aim || 0) > .2;
   let face = shooting ? a : mag > .1 ? Math.atan2(dx, dz) : player.cap;
@@ -353,6 +363,7 @@ function updateTraffic(dt) {
   for (const c of traffic) {
     c.group.visible = dist(c, me) < (LOW ? 140 : 230);
     if (c.tumble(dt, world)) { c.sync(dt); continue; }
+    if (c.frozen) { c.braking = true; c.v = 0; c.sync(dt); continue; }
     if (c.recover) rejoin(c);
     const fx = Math.sin(c.cap), fz = Math.cos(c.cap);
     let wait = false;
@@ -433,7 +444,7 @@ function updatePolice(dt) {
 const hull = c => [1, 0, -1].map(o => ({ x: c.x + Math.sin(c.cap) * o * c.spec.l * .33, z: c.z + Math.cos(c.cap) * o * c.spec.l * .33, o }));
 function carContacts() {
   if (!vehicle || vehicle.y > 1.4) return;
-  for (const c of [...traffic, ...police, G.rival, G.target, G.loot]) {
+  for (const c of [...traffic, ...police, ...v15.parked, G.rival, G.target, G.loot]) {
     if (!c || dist(c, vehicle) > 7) continue;
     const reach = (vehicle.spec.w + c.spec.w) * .53;
     let best = null;
@@ -458,6 +469,7 @@ function carContacts() {
     }
     if (-closing > 8 && G.crashCool <= 0) {
       impactFx(-closing); vehicle.damage(-closing * .8); G.crashCool = 1; G.drift = 0;
+      if (traffic.includes(c) && G.level === null) v15.rage(c);
       if (police.includes(c)) { c.health -= -closing * 3; if (c.health <= 0) { c.health = 1; crime.explode(c); } }
       if (G.level === null || police.includes(c)) setWanted(Math.max(G.wanted + (police.includes(c) ? 1 : 0), 1));
     }
@@ -580,6 +592,7 @@ function updateCamera(dt) {
     const t = performance.now() / 14000;
     camera.position.set(Math.cos(t) * 190, 85, Math.sin(t) * 190); camera.lookAt(0, 5, 0); return;
   }
+  if (G.debugCam) { camera.position.set(...G.debugCam.pos); camera.lookAt(...G.debugCam.look); camera.fov = 55; camera.updateProjectionMatrix(); return; }
   const me = vehicle || player;
   const speed = vehicle ? Math.hypot(vehicle.vx, vehicle.vz) : 0;
   // En voiture, la caméra suit en partie la trajectoire : les dérapages se voient
@@ -588,10 +601,11 @@ function updateCamera(dt) {
   if (G.snapCam) G.camAngle = target;
   const diff = Math.atan2(Math.sin(target - G.camAngle), Math.cos(target - G.camAngle));
   G.camAngle += diff * (1 - Math.exp(-(vehicle ? 5.5 : 1.8) * dt));
-  const fx = Math.sin(G.camAngle), fz = Math.cos(G.camAngle);
+  const ca = G.camAngle + v15.yaw, fx = Math.sin(ca), fz = Math.cos(ca);
   const portrait = camera.aspect < 1 ? 1.25 : 1;
   const hood = vehicle && G.cam === 3;
-  const [back, up] = (vehicle ? [[8.2 + speed * .035, 3.2], [14, 6.5], [.1, 55], [0, 0]] : [[5.8, 3.2], [11, 6], [.1, 38], [3.5, 2.5]])[G.cam];
+  let [back, up] = v15.craft ? v15.camDist : (vehicle ? [[8.2 + speed * .035 + Math.max(0, vehicle.spec.l - 5.5) * .8, 3.2 + Math.max(0, vehicle.spec.l - 5.5) * .25], [14, 6.5], [.1, 55], [0, 0]] : [[5.8, 3.2], [11, 6], [.1, 38], [3.5, 2.5]])[G.cam];
+  if (G.cam !== 2 && !hood) { back *= v15.zoom; up = Math.max(1.2, up * v15.zoom + v15.pitch); }
   if (hood) {
     const cx = Math.sin(me.cap), cz = Math.cos(me.cap), h = vehicle.spec.cab[4] + .12 + vehicle.y;
     camera.position.set(me.x + cx * .55, h, me.z + cz * .55); look.set(me.x + cx * 20, h - 1.2, me.z + cz * 20); G.snapCam = false;
@@ -696,9 +710,9 @@ function placeName(p) {
 }
 function promptText() {
   if (G.mode !== 'play') return '';
-  const hp = ex.prompt(); if (hp) return hp;
+  const hp = v15.prompt() || ex.prompt(); if (hp) return hp;
   if (vehicle) return Math.abs(vehicle.speed) < 3 && vehicle.y < .1 ? 'E · Descendre' : '';
-  const c = [myCar, G.loot, ...traffic, ...police].find(c => c && dist(c, player) < 4.5);
+  const c = [myCar, G.loot, ...traffic, ...police, ...v15.parked].find(c => c && dist(c, player) < 4.5);
   return c ? (c === myCar ? 'E · Monter dans la voiture' : 'E · Voler la voiture') : '';
 }
 function updateHud() {
@@ -713,6 +727,7 @@ function updateHud() {
     const s = G.L.steps[Math.min(G.step, G.L.steps.length - 1)];
     text('objective', s.text); text('info', G.info || '');
     text('timer', `⏱ ${Math.floor(G.left / 60)}:${String(Math.floor(G.left % 60)).padStart(2, '0')}`);
+  } else if (v15.job) { text('objective', v15.job.title); text('info', v15.job.info || ''); text('timer', `🕒 ${String(Math.floor(world.time)).padStart(2, '0')}h`);
   } else { text('objective', 'Mode libre'); text('info', `${tokens.length} jetons restants`); text('timer', `🕒 ${String(Math.floor(world.time)).padStart(2, '0')}h`); }
   document.body.classList.toggle('driving', !!vehicle);
   document.body.classList.toggle('arrows', save.arrows);
@@ -746,7 +761,7 @@ function step(dt) {
     const i = Math.max(-HALF, Math.min(HALF, Math.round(vehicle.x / CELL)));
     Object.assign(vehicle, { x: node(i) + 3.5, vx: 0, vz: 0, cap: Math.cos(vehicle.cap) >= 0 ? 0 : Math.PI });
   }
-  G.crashCool -= dt; G.wallHits = Math.max(0, (G.wallHits || 0) - dt * .5); ex.update(dt);
+  G.crashCool -= dt; G.wallHits = Math.max(0, (G.wallHits || 0) - dt * .5); ex.update(dt); v15.update(dt, ctl);
   if (G.wreck > 0) { G.wreck -= dt; particles.emit(wreck.position.x, .9, wreck.position.z, Math.random() < .5 ? 0xff7a1a : 0x222222, 1, 1.5, .4, .8); if (G.wreck <= 0) wreck.visible = false; }
   if (vehicle) {
     const countdown = G.rival && G.countdown > 0;
@@ -770,7 +785,7 @@ function step(dt) {
     if (vehicle.health < 40 && Math.random() < dt * (45 - vehicle.health)) particles.emit(vehicle.x + fx * 1.6, 1.2, vehicle.z + fz * 1.6, vehicle.health < 15 ? 0x151515 : 0x77777c, 1, .5, -.6);
     if (vehicle.health <= 0) { blowCar(30); return; }
     vehicle.sync(dt); vehicle.head.emissiveIntensity = world.night ? 3 : .35; vehicle.group.visible = true;
-  } else { skids.lift(); walk(dt, ctl); myCar.sync(dt); myCar.group.visible = !(G.wreck > 0); }
+  } else { skids.lift(); walk(dt, ctl); v15.post(dt); myCar.sync(dt); myCar.group.visible = !(G.wreck > 0); }
   if (G.level === null) { const o = heroes[1 - hero]; o.group.visible = true; o.animate(dt, 0); }
   updateTraffic(dt); updatePolice(dt); updateStyle(dt);
   if (vehicle) { crime.hitWalkers(vehicle); crime.hitCops(vehicle); }
@@ -868,4 +883,4 @@ settings.autoGas = save.autoGas; settings.touch = matchMedia('(pointer: coarse)'
 initInput(); applyQuality(); menu();
 $('loading').remove();
 // Accès pour les tests automatiques
-window.__game = { walkers, crime, world, scene, camera, renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };
+window.__game = { v15, walkers, crime, world, scene, camera, renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };

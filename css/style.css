@@ -152,3 +152,8 @@ select { font: inherit; padding: 6px; border-radius: 8px; }
   .driving #bBomb { right: calc(90px + var(--r)); bottom: calc(176px + var(--b)); }
   #prompt { bottom: calc(14px + var(--b)); max-width: 40vw; }
 }
+
+/* V15 : fondu de réveil à l'hôpital, bouton de coup de poing, caméra libre */
+#fade { position: fixed; inset: 0; z-index: 6; background: #000; color: #fff; display: grid; place-items: center; font: 800 22px system-ui, sans-serif; text-align: center; padding: 20px; opacity: 0; pointer-events: none; }
+body > canvas { touch-action: none; }
+@media (pointer: coarse) { #bPunch { right: calc(166px + var(--r)); bottom: calc(100px + var(--b)); } .driving #bPunch { display: none; } }

@@ -126,4 +126,32 @@ LEVELS.push(
             { type: 'escape', stars: 3, text: 'Sème la police' },
             { type: 'goto', points: [O(300, 395)], car: true, stop: true, text: 'Livre le butin au port' }] },
 );
+
+// ---- V15 : métiers de la ville (ambulance, police, bus, camion) et bagarre de rue ----
+const HOSP = O(-32, 40), COMM = O(96, 32);
+const pickUp = (n, spots, dest, label) => spots.flatMap((p, i) => [
+  { type: 'goto', points: [p], car: true, stop: true, passenger: true, text: `${label} ${i + 1}/${spots.length} : va le chercher` },
+  { type: 'goto', points: [dest], car: true, stop: true, text: `${label} ${i + 1}/${spots.length} : dépose-le` }]);
+STORY.push(
+  [0, [['Régulation', 'Trois appels d’urgence cette nuit, Lucia. L’ambulance est devant l’hôpital.'], [0, 'Gyrophares et sirène : je suis prête.']]],
+  [1, [['Commissaire', 'Jason, un suspect vient de forcer un barrage. Voiture sportive noire.'], [1, 'Je le ramène au commissariat.']]],
+  [0, [['Dépôt', 'La ligne 7 attend son conducteur : six arrêts, sans écraser personne.'], [0, 'Un bus de onze mètres en ville… ça va être drôle.']]],
+  [1, [['Logistique', 'Cinq livraisons en camion. Les rues sont étroites, ne touche rien.'], [1, 'Aucun souci. Je prends mon temps. Enfin, presque.']]],
+  [1, [['Vega', 'Six types m’ont insulté sur la place. Tu règles ça, à mains nues ?'], [1, 'Pas d’armes. Juste mes poings (touche V).']]],
+);
+LEVELS.push(
+  { open: true, nom: 'Garde aux urgences', desc: 'Ambulance : ramasse trois blessés et ramène-les à l’hôpital.', heure: 3, reward: 2400, time: 300, par: 190, inCar: true, car: 'ambulance', start: { x: -32, z: 44, cap: 0 },
+    steps: pickUp(3, [P(2, 1), P(-3, 1), P(1, -3)], HOSP, 'Blessé') },
+  { open: true, nom: 'Patrouille de police', desc: 'Voiture de police : réponds aux appels, rattrape le suspect, rentre au commissariat.', heure: 22.5, reward: 2800, time: 280, par: 180, inCar: true, car: 'police', start: { x: 96, z: 42, cap: 0 },
+    steps: [{ type: 'goto', points: [P(2, 2)], car: true, stop: true, text: 'Appel radio : rends-toi sur les lieux d’un tapage' },
+            { type: 'catch', model: 'sport', color: 0x0b0b0f, speed: 17, text: 'Rattrape et éperonne le suspect' },
+            { type: 'goto', points: [COMM], car: true, stop: true, text: 'Retourne au commissariat' }] },
+  { open: true, nom: 'Ligne de bus 7', desc: 'Conduis le bus sur six arrêts, en douceur.', heure: 8, reward: 2000, time: 330, par: 220, inCar: true, car: 'bus', start: { x: 3.5, z: 80, cap: 0 },
+    steps: [P(0, 2), P(2, 2), P(2, 0), P(0, -2), P(-2, -2), P(-2, 1)].map((p, i) => ({ type: 'goto', points: [p], car: true, stop: true, passenger: i % 2 === 0, text: `Arrêt ${i + 1}/6 : arrête-toi pour les voyageurs` })) },
+  { open: true, nom: 'Poids lourd', desc: 'Livre cinq chargements en camion à travers la ville.', heure: 6, reward: 2600, time: 330, par: 230, inCar: true, car: 'camion', start: { x: 3.5, z: 80, cap: 0 },
+    steps: [P(2, 1), P(-3, 0), P(-1, -3), P(3, -2), P(0, 3)].map((p, i) => ({ type: 'goto', points: [p], car: true, stop: true, text: `Livraison ${i + 1}/5 : gare-toi sur le repère` })) },
+  { open: true, nom: 'Bagarre de rue', desc: 'À pied, sans arme : assomme six passants à coups de poing (V).', heure: 20, reward: 1800, time: 200, par: 110, spawn: O(40, 70),
+    steps: [{ type: 'kill', who: 'ped', n: 6, text: 'Frappe six passants (touche V ou bouton 👊)' }] },
+);
+
 LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });
