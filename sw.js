@@ -1,7 +1,7 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v12';
+const VERSION = 'talco-city-v14';
 const FILES = ['./', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/audio.js', './js/input.js', './js/missions.js', './js/extras.js', './js/venues.js', './favicon.png', './favicon-512.png', './favicon.svg',
+  './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/audio.js', './js/input.js', './js/missions.js', './js/extras.js', './js/venues.js', './js/country.js', './favicon.png', './favicon-512.png', './logo.png', './apple-touch-icon.png', './favicon-maskable-512.png', './js/route.js',
   './vendor/three.module.js',
   ...['postprocessing/Pass', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/ShaderPass', 'postprocessing/MaskPass', 'postprocessing/UnrealBloomPass', 'postprocessing/OutputPass',
     'shaders/CopyShader', 'shaders/LuminosityHighPassShader', 'shaders/OutputShader', 'utils/BufferGeometryUtils'].map(f => `./vendor/addons/${f}.js`),
@@ -28,5 +28,7 @@ async function respond(event) {
   return Promise.race([network, slow]).catch(() => saved);
 }
 self.addEventListener('fetch', e => {
+  // Les fichiers audio (requêtes « Range ») passent directement par le réseau : sinon la lecture échoue sur plusieurs navigateurs
+  if (e.request.headers.has('range') || /\.(m4a|mp3|ogg|wav)$/i.test(new URL(e.request.url).pathname)) return;
   if (e.request.method === 'GET' && e.request.url.startsWith(self.registration.scope)) e.respondWith(respond(e));
 });

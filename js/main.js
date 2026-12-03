@@ -14,6 +14,7 @@ import { initInput, readInput, release, settings } from './input.js';
 import { Stunts } from './stunts.js';
 import { LOW, choice, setQuality } from './quality.js';
 import { createExtras } from './extras.js';
+import { planRoute, routeLength } from './route.js';
 
 const $ = id => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -29,8 +30,16 @@ const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'hi
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 1400);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Reflets réalistes (peinture des voitures, vitres) : environnement ciel + sol généré, très léger
+try {
+  const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 sky = mix(vec3(.75,.85,.98), vec3(.25,.5,.95), smoothstep(0.,.9,h)); vec3 c = mix(vec3(.45,.42,.38), sky, smoothstep(-.08,.12,h)); gl_FragColor = vec4(c * .42, 1.); }' })));
+  scene.environment = pm.fromScene(envScene, .02).texture; pm.dispose();
+} catch (e) { console.warn('environnement', e); }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .5, .85);
 composer.addPass(new RenderPass(scene, camera)); // Étalonnage : flou de vitesse, vignette, saturation et teinte jour/nuit
@@ -103,8 +112,6 @@ const ring = new THREE.Mesh(new THREE.TorusGeometry(4, .35, 8, 36), new THREE.Me
 ring.rotation.x = Math.PI / 2; ring.position.y = .5;
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 60, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false }));
 beam.position.y = 30; beacon.add(ring, beam); scene.add(beacon); beacon.visible = false;
-const arrow = new THREE.Mesh(new THREE.ConeGeometry(.22, .75, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false }));
-arrow.renderOrder = 10; scene.add(arrow);
 const tokenGeo = new THREE.CylinderGeometry(.9, .9, .22, 20).rotateX(Math.PI / 2);
 const tokenMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x9a6a00, metalness: .7, roughness: .25 });
 let tokens = [];
@@ -242,13 +249,16 @@ const crime = createCrime({ scene, world, particles, sound, G, getPlayer: () => 
 const ex = createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer: () => player, damage: n => crime.damagePlayer(n), walkers, setWanted, dist, giveCar });
 ex.crowds();
 function giveCar(id, x, z, cap) { myCar?.remove(); myCar = new Car(scene, id, x, z, cap); myCar.nitro = 100; }
-function blowCar() {
+const wreck = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, 4.4), new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1 })); wreck.visible = false; scene.add(wreck);
+function blowCar(dmg = 45) {
   const c = vehicle; G.wallHits = 0;
-  particles.emit(c.x, 1, c.z, 0xff9b2f, 16, 12, -.4, 1.6); particles.emit(c.x, 1.6, c.z, 0x222222, 12, 6, -.6, 1.8);
-  sound.crash(30); G.shake = .8; crime.damagePlayer(70); setWanted(Math.max(G.wanted, 2));
+  ex.explode(c.x, 1.2 + c.y, c.z, 2.4); crime.damagePlayer(dmg); setWanted(Math.max(G.wanted, 2));
   if (G.level !== null) return finish(false, 'Ta voiture a explosé.');
+  const fee = Math.min(save.money, 50); save.money -= fee; persist();
   c.health = 100; c.vx = c.vz = c.speed = 0; vehicle = null; player.group.visible = true;
-  player.x = c.x + Math.cos(c.cap) * 2.6; player.z = c.z - Math.sin(c.cap) * 2.6; toast('💥 La voiture a explosé !');
+  player.x = c.x + Math.cos(c.cap) * 3; player.z = c.z - Math.sin(c.cap) * 3; player.y = ex.groundAt({ x: player.x, z: player.z, y: 0 }); player.vy = 0;
+  G.wreck = 3; wreck.position.set(c.x, c.y + .45, c.z); wreck.rotation.y = c.cap; wreck.visible = true;
+  toast(`💥 Voiture détruite — dépanneuse (${fee} $)`);
 }
 function die() {
   if (G.level !== null) return finish(false, 'Tu es à terre.');
@@ -259,11 +269,27 @@ function die() {
 
 /* ---------- Joueur ---------- */
 const TRACK = 'YTDown.com_YouTube_Media_5dPwBWvmcbQ_Justice-Flower-In-A-Hurricane-ft-Tame-Impala-SZA-King-Gizzard-the-Lizard-Wizard_010_256k.m4a';
-const carTrack = new Audio(encodeURI(TRACK)); carTrack.loop = true; carTrack.preload = 'auto'; let trackOff = false;
+// Essaie dans l'ordre : racine du site, puis https://natlacaxi.github.io/car/, avec le nom tel quel puis avec des espaces (encodés en %20)
+const trackUrls = [];
+for (const base of ['', 'https://natlacaxi.github.io/car/']) for (const name of [TRACK, TRACK.replaceAll('_', ' ')]) trackUrls.push(base + encodeURIComponent(name));
+const carTrack = new Audio(); carTrack.loop = true; carTrack.preload = 'auto';
+let trackOff = false, trackI = -1, trackOK = false, trackStarting = false;
+function loadTrack() {
+  if (++trackI >= trackUrls.length) return toast('🎵 Musique introuvable : mets le fichier .m4a à la racine du dépôt');
+  carTrack.src = trackUrls[trackI]; carTrack.load();
+}
+carTrack.addEventListener('error', () => { if (!trackOK) loadTrack(); });
+carTrack.addEventListener('canplay', () => { trackOK = true; });
+loadTrack();
+// Déblocage de la lecture (iPhone / Chrome) au premier geste du joueur
+const unlockTrack = () => { carTrack.volume = 0; carTrack.play().then(() => { carTrack.pause(); carTrack.currentTime = 0; }).catch(() => {}); removeEventListener('pointerdown', unlockTrack); removeEventListener('keydown', unlockTrack); };
+addEventListener('pointerdown', unlockTrack); addEventListener('keydown', unlockTrack);
 function syncTrack() {
-  const want = !!vehicle && G.mode === 'play' && !trackOff;
-  carTrack.volume = save.music ?? .5; const mv = vehicle && !trackOff ? 0 : save.music; if (sound.vol.music !== mv) { sound.vol.music = mv; sound.setVolumes?.(); }
-  if (want && carTrack.paused) carTrack.play().catch(() => {}); else if (!want && !carTrack.paused) carTrack.pause();
+  const want = !!vehicle && G.mode === 'play' && !trackOff && trackI < trackUrls.length;
+  carTrack.volume = Math.min(1, save.music ?? .5);
+  const mv = vehicle && !trackOff && trackOK ? 0 : save.music; if (sound.vol.music !== mv) { sound.vol.music = mv; sound.setVolumes?.(); }
+  if (want && carTrack.paused && !trackStarting) { trackStarting = true; carTrack.play().catch(() => {}).finally(() => { trackStarting = false; }); }
+  else if (!want && !carTrack.paused) carTrack.pause();
 }
 function toggleVehicle() {
   if (!vehicle && ex.use()) return sound.door();
@@ -596,20 +622,41 @@ function updateCamera(dt) {
 }
 const COUNT_CAMS = 4;
 const ctx = $('map').getContext('2d');
+$('map').addEventListener('pointerdown', e => {
+  if (!G.bigMap) return;
+  const r = $('map').getBoundingClientRect(), span = world.limit * 2 + 20;
+  G.waypoint = { x: ((e.clientX - r.left) / r.width - .5) * span, z: ((e.clientY - r.top) / r.height - .5) * span }; G.routeAt = 0; toast('📍 Destination définie : itinéraire sur la carte');
+}, true);
 function drawMap() {
-  const me = vehicle || player, big = G.bigMap, S = 300, scale = big ? S / (LIMIT * 2 + 20) : 1.5;
+  const me = vehicle || player, big = G.bigMap, S = 300, scale = big ? S / (world.limit * 2 + 20) : 1.5;
   ctx.fillStyle = '#14587d'; ctx.fillRect(0, 0, S, S);
   ctx.save(); ctx.translate(S / 2, S / 2); ctx.scale(scale, scale);
   if (!big) { ctx.rotate(me.cap - Math.PI); ctx.translate(-me.x, -me.z); }
-  const land = LIMIT + 14;
+  const land = world.limit;
   ctx.fillStyle = '#3d7a39'; ctx.fillRect(-land, -land, land * 2, land * 2);
-  ctx.fillStyle = '#d9c48f'; ctx.fillRect(-land, 345, land * 2, land - 345);
+  ctx.fillStyle = '#14587d'; ctx.fillRect(-424, 424, 848, land - 424);
+  ctx.fillStyle = '#d9c48f'; ctx.fillRect(-424, 345, 848, 79);
+  ctx.fillStyle = '#1f7aa8'; for (const [x, z, r] of world.lakes) { ctx.beginPath(); ctx.arc(x, z, r, 0, 7); ctx.fill(); }
+  if (world.mountain) { const m = world.mountain; for (const [k, c] of [[1, '#6f8a52'], [.7, '#7d7468'], [.4, '#a39b8e'], [.18, '#e8eef3']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(m.x, m.z, m.R * k, 0, 7); ctx.fill(); } }
+  ctx.strokeStyle = '#475569'; ctx.lineCap = 'round';
+  for (const [x0, z0, x1, z1, wd] of world.countryRoads) {
+    if (!big && Math.abs((x0 + x1) / 2 - me.x) > 450 && Math.abs((z0 + z1) / 2 - me.z) > 450 && wd < 20) continue;
+    ctx.lineWidth = wd * (big ? 2.2 : 1); ctx.beginPath(); ctx.moveTo(x0, z0); ctx.lineTo(x1, z1); ctx.stroke();
+  }
+  ctx.lineCap = 'butt'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = big ? 6 : 3; ctx.setLineDash([12, 10]);
+  for (const [x0, z0, x1, z1] of world.rails) { ctx.beginPath(); ctx.moveTo(x0, z0); ctx.lineTo(x1, z1); ctx.stroke(); }
+  ctx.setLineDash([]);
   ctx.strokeStyle = '#334155'; ctx.lineWidth = 14; ctx.strokeRect(-330, -330, 660, 660);
   for (let i = -HALF; i <= HALF; i++) { ctx.beginPath(); ctx.moveTo(node(i), -330); ctx.lineTo(node(i), 330); ctx.moveTo(-330, node(i)); ctx.lineTo(330, node(i)); ctx.stroke(); }
   const R = HALF * CELL;
   ctx.fillStyle = '#334155'; ctx.fillRect(-R - 7, -R - 7, R * 2 + 14, R * 2 + 14);
   ctx.fillStyle = '#64748b';
   for (const b of world.blocks) ctx.fillRect(b.x - 25, b.z - 25, 50, 50);
+  if (G.route && G.route.length > 1) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath(); G.route.forEach((q, i) => i ? ctx.lineTo(q.x, q.z) : ctx.moveTo(q.x, q.z));
+    ctx.strokeStyle = '#0b3d5c'; ctx.lineWidth = 11 / scale; ctx.stroke(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 7 / scale; ctx.stroke();
+    ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 2.5 / scale; ctx.setLineDash([10 / scale, 12 / scale]); ctx.lineDashOffset = -performance.now() / 45 / scale; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  }
   for (const l of world.landmarks) {
     ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(l.x, l.z, 5 / scale, 0, 7); ctx.fill();
     if (big) { ctx.font = `bold ${12 / scale}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(l.name, l.x, l.z - 8 / scale); }
@@ -620,6 +667,7 @@ function drawMap() {
   for (const c of crime.cops) if (!c.dead) dot(c, '#60a5fa', 3.5);
   if (myCar && !vehicle) dot(myCar, '#22c55e', 6);
   if (G.rival) dot(G.rival, '#a855f7', 7);
+  if (G.waypoint) dot(G.waypoint, '#22d3ee', 9);
   if (G.goal) {
     let p = G.goal;
     if (!big) { const d = dist(p, me), max = 85; if (d > max) p = { x: me.x + (p.x - me.x) / d * max, z: me.z + (p.z - me.z) / d * max }; }
@@ -655,7 +703,7 @@ function promptText() {
 }
 function updateHud() {
   text('place', placeName(vehicle || player)); text('prompt', promptText());
-  text('keys', vehicle ? 'ZQSD / flèches : conduire · Espace : frein à main · Maj : nitro · E : descendre · C : caméra · H : klaxon · N : radio · M : carte · R : replacer'
+  text('keys', vehicle ? 'ZQSD / flèches : conduire · Espace : frein à main · Maj : nitro · X : tirer · B : bombe · E : descendre · C : caméra · H : klaxon · N : radio · M : carte · R : replacer'
     : 'ZQSD / flèches : marcher · Espace : sauter · Maj : courir · X ou clic : tirer · E : monter / voler une voiture · T : héros · C : caméra · M : carte');
   const me = vehicle || player;
   text('money', `${save.money} $`);
@@ -676,11 +724,11 @@ function updateHud() {
   }
   $('hp').style.width = G.hp + '%'; $('hurt').style.opacity = Math.min(1, crime.hurt * 1.6 + (G.hp < 35 ? .25 : 0));
   $('bust').style.width = Math.min(100, G.busted / 2.5 * 100) + '%';
-  arrow.visible = !!G.goal && dist(G.goal, me) > 8 && G.mode === 'play';
-  if (arrow.visible) {
-    arrow.position.set(me.x, vehicle ? 3.5 : 3, me.z);
-    arrow.rotation.y = Math.atan2(G.goal.x - me.x, G.goal.z - me.z);
-  }
+  // Itinéraire affiché sur la carte (remplace l'ancienne flèche jaune)
+  const tgt = G.level === null ? (G.waypoint || G.goal) : (G.goal || G.waypoint);
+  if (G.waypoint && dist(G.waypoint, me) < 18) { G.waypoint = null; toast('📍 Arrivé à destination'); }
+  const now = performance.now();
+  if (now - (G.routeAt || 0) > 500) { G.routeAt = now; G.route = tgt && G.mode === 'play' && dist(tgt, me) > 8 ? planRoute(me, tgt) : null; G.routeLen = G.route ? routeLength(G.route) : 0; }
 }
 
 /* ---------- Boucle ---------- */
@@ -699,6 +747,7 @@ function step(dt) {
     Object.assign(vehicle, { x: node(i) + 3.5, vx: 0, vz: 0, cap: Math.cos(vehicle.cap) >= 0 ? 0 : Math.PI });
   }
   G.crashCool -= dt; G.wallHits = Math.max(0, (G.wallHits || 0) - dt * .5); ex.update(dt);
+  if (G.wreck > 0) { G.wreck -= dt; particles.emit(wreck.position.x, .9, wreck.position.z, Math.random() < .5 ? 0xff7a1a : 0x222222, 1, 1.5, .4, .8); if (G.wreck <= 0) wreck.visible = false; }
   if (vehicle) {
     const countdown = G.rival && G.countdown > 0;
     if (!countdown) {
@@ -719,15 +768,14 @@ function step(dt) {
     }); else skids.lift();
     if (vehicle.boosting) particles.emit(vehicle.x - fx * 2.5, .55, vehicle.z - fz * 2.5, 0x38bdf8, 2, .5, 0, .4);
     if (vehicle.health < 40 && Math.random() < dt * (45 - vehicle.health)) particles.emit(vehicle.x + fx * 1.6, 1.2, vehicle.z + fz * 1.6, vehicle.health < 15 ? 0x151515 : 0x77777c, 1, .5, -.6);
-    if (vehicle.health <= 0) {
-      if (G.level !== null) return finish(false, 'Ta voiture est détruite.');
-      vehicle.health = 100; const fee = Math.min(save.money, 50); save.money -= fee; persist(); toast(`Dépanneuse : voiture réparée (${fee} $)`); vehicle.vx = vehicle.vz = 0;
-    }
+    if (vehicle.health <= 0) { blowCar(30); return; }
     vehicle.sync(dt); vehicle.head.emissiveIntensity = world.night ? 3 : .35; vehicle.group.visible = true;
-  } else { skids.lift(); walk(dt, ctl); myCar.sync(dt); myCar.group.visible = true; }
+  } else { skids.lift(); walk(dt, ctl); myCar.sync(dt); myCar.group.visible = !(G.wreck > 0); }
   if (G.level === null) { const o = heroes[1 - hero]; o.group.visible = true; o.animate(dt, 0); }
   updateTraffic(dt); updatePolice(dt); updateStyle(dt);
-  if (vehicle) { crime.hitWalkers(vehicle); crime.hitCops(vehicle); } else if (ctl.fire) crime.fire();
+  if (vehicle) { crime.hitWalkers(vehicle); crime.hitCops(vehicle); }
+  if (ctl.fire) crime.fire();
+  if (world.trainHit((vehicle || player).x, (vehicle || player).z, vehicle ? 2.2 : .6)) { if (vehicle) { blowCar(60); return; } crime.damagePlayer(100); }
   crime.update(dt); if (G.hp <= 0) return die();
   if (stunts.update(dt, vehicle, vehicle || player)) { sound.thud(); G.shake = Math.max(G.shake, .12); }
   if (G.mode !== 'play') return;

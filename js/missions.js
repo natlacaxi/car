@@ -97,7 +97,7 @@ LEVELS.push(
             { type: 'escape', stars: 2, text: 'Sème la police' },
             { type: 'goto', points: [O(32, 32)], car: true, stop: true, text: 'Rends-la au garage (parking du centre)' }] },
   { open: true, nom: 'Folie en ville', desc: 'Renverse huit passants au volant, puis échappe-toi.', heure: 13, reward: 2600, time: 150, par: 90, inCar: true, car: 'muscle', start: { x: 3.5, z: 20, cap: 0 },
-    steps: [{ type: 'kill', who: 'ped', n: 8, text: 'Renverse 8 passants (flèche jaune)' },
+    steps: [{ type: 'kill', who: 'ped', n: 8, text: 'Renverse 8 passants (suis l’itinéraire sur la carte)' },
             { type: 'escape', stars: 2, text: 'Sème la police' }] },
   { open: true, nom: 'Chasse aux agents', desc: 'À pied, avec ton pistolet (X ou clic) : neutralise six policiers.', heure: 21, reward: 3000, time: 200, par: 120, spawn: O(32, 32),
     steps: [{ type: 'kill', who: 'cop', n: 6, quota: 3, stars: 3, calm: 2, text: 'Abats 6 policiers (X ou clic pour tirer)' },

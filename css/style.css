@@ -126,8 +126,29 @@ select { font: inherit; padding: 6px; border-radius: 8px; }
 #hp { background: #22c55e; }
 @media (pointer: coarse) { #bFire { right: calc(14px + var(--r)); bottom: calc(100px + var(--b)); } }
 
-#bBomb { right: calc(14px + var(--r, 0px)); bottom: calc(190px + var(--b, 0px)); }
 
 #stars { text-shadow: 0 0 6px #000; letter-spacing: 2px; }
 #stars.hot { animation: hot .6s infinite alternate; font-size: 24px; }
 @keyframes hot { from { color: #fde047; } to { color: #ef4444; } }
+
+/* V10 : logo, boutons tactiles sans chevauchement */
+.logo { width: min(80vw, 440px); height: auto; filter: drop-shadow(0 8px 24px #000a); }
+#loading p { margin-top: 10px; opacity: .8; }
+@media (pointer: coarse) {
+  /* à pied : Courir/Saut (rangée 1), Tir/Bombe (rangée 2), Utiliser (rangée 3) */
+  #bBomb { right: calc(90px + var(--r)); bottom: calc(100px + var(--b)); }
+  /* en voiture : Gaz/Frein, Nitro/Drift, Utiliser/Klaxon, puis Tir/Bombe en 4e rangée */
+  .driving #bFire { right: calc(14px + var(--r)); bottom: calc(252px + var(--b)); }
+  .driving #bBomb { right: calc(90px + var(--r)); bottom: calc(252px + var(--b)); }
+  #prompt { max-width: 46vw; text-align: center; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #prompt { bottom: calc(340px + var(--b)); max-width: 86vw; }
+  .driving #prompt { bottom: calc(340px + var(--b)); }
+  #mission { max-width: calc(100vw - 150px); font-size: 13px; }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .driving #bFire { right: calc(14px + var(--r)); bottom: calc(176px + var(--b)); }
+  .driving #bBomb { right: calc(90px + var(--r)); bottom: calc(176px + var(--b)); }
+  #prompt { bottom: calc(14px + var(--b)); max-width: 40vw; }
+}

@@ -232,7 +232,7 @@ export class Car {
     this.speed = forward;
 
     // Tremplins : on monte par le bas, les côtés hauts se comportent comme un mur
-    const ramp = rampAt(this.x, this.z);
+    const ramp = rampAt(this.x, this.z), th = world.heightAt(this.x, this.z);
     let wall = 0;
     if (ramp.h - this.y > .75) {
       wall = Math.hypot(this.vx, this.vz) * .5;
@@ -241,9 +241,9 @@ export class Car {
       this.vy = (ramp.h - this.y) / dt; this.y = ramp.h;
       const align = Math.sin(this.cap) * Math.sin(ramp.r.cap) + Math.cos(this.cap) * Math.cos(ramp.r.cap);
       this.tilt = -Math.atan2(ramp.r.h, ramp.r.len) * align;
-    } else if (this.y > .06) {
+    } else if (this.y > th + .06) {
       this.vy = Math.max(0, Math.min(this.vy, 16)); this.takeoff = { x: this.x, z: this.z };
-    } else { this.y = this.vy = this.tilt = 0; }
+    } else { this.y = th; this.vy = 0; const sx = Math.sin(this.cap) * 2, sz = Math.cos(this.cap) * 2; this.tilt = th > .05 ? -Math.atan2(world.heightAt(this.x + sx, this.z + sz) - world.heightAt(this.x - sx, this.z - sz), 4) : 0; }
 
     let impact = wall;
     // Trois cercles suivent la longueur de la voiture
@@ -272,7 +272,7 @@ export class Car {
     this.drift = false; this.boosting = false; this.braking = false;
     const p = { x: this.x, z: this.z };
     if (this.y < 3 && world.collide(p, 1.2)) { this.x = p.x; this.z = p.z; this.vx *= .4; this.vz *= .4; }
-    const ground = rampAt(this.x, this.z).h;
+    const ground = Math.max(rampAt(this.x, this.z).h, world.heightAt(this.x, this.z));
     if (this.y <= ground) {
       this.landed = { air: this.air, length: this.takeoff ? Math.hypot(this.x - this.takeoff.x, this.z - this.takeoff.z) : 0, force: -this.vy };
       this.y = ground; this.vy = 0; this.air = 0; this.tilt = 0; this.body.position.y = -.22;

@@ -67,10 +67,19 @@ export function createCrime(ctx) {
 
   // Tir : touche le plus proche dans l'axe du joueur (avec une aide à la visée)
   function fire() {
-    const p = getPlayer();
-    if (getVehicle() || cool > 0 || G.mode !== 'play') return false;
-    cool = save.gun2 ? .12 : .24; sound.shot(); p.aim = 1.1;
-    const dx = Math.sin(p.cap), dz = Math.cos(p.cap);
+    const v = getVehicle(), pl = getPlayer();
+    if (cool > 0 || G.mode !== 'play') return false;
+    const p = v ? { x: v.x + Math.sin(v.cap) * 2.2, z: v.z + Math.cos(v.cap) * 2.2, y: 0, cap: v.cap } : pl;
+    cool = save.gun2 ? .12 : .24; sound.shot(); pl.aim = 1.1;
+    let dx = Math.sin(p.cap), dz = Math.cos(p.cap);
+    if (v) {   // aide à la visée : on vise la cible la plus proche dans un cône devant la voiture
+      let bt = null, bs = 1e9;
+      const consider = o => { const rx = o.x - p.x, rz = o.z - p.z, d = Math.hypot(rx, rz); if (d < 4 || d > 55) return; const ang = Math.abs(Math.atan2(rx * dz - rz * dx, rx * dx + rz * dz)); if (ang < .7 && d * ang < bs) { bs = d * ang; bt = o; } };
+      for (const w of walkers) if (!(w.down > 0) && w.group.visible) consider(w);
+      for (const c of cops) if (!c.dead) consider(c);
+      for (const c of police) if (c !== v) consider(c);
+      if (bt) { const d = Math.hypot(bt.x - p.x, bt.z - p.z); dx = (bt.x - p.x) / d; dz = (bt.z - p.z) / d; }
+    }
     let best = null, bestT = 60;
     const test = (o, r, kind) => {
       const rx = o.x - p.x, rz = o.z - p.z, t = rx * dx + rz * dz;
@@ -79,7 +88,7 @@ export function createCrime(ctx) {
       if (!losClear(p, o)) return;
       best = { o, kind }; bestT = t;
     };
-    for (const w of walkers) if (!(w.down > 0) && w.group.visible) test(w, .6, 'ped');
+    for (const w of walkers) if (!(w.down > 0) && w.group.visible && Math.abs((w.y || 0) - p.y) < 4) test(w, .6, 'ped');
     for (const c of cops) if (!c.dead) test(c, .6, 'cop');
     for (const c of police) test(c, 1.7, 'car');
     for (const c of traffic) if (c.group.visible) test(c, 1.7, 'civil');

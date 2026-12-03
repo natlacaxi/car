@@ -54,3 +54,9 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Club VELVET (pole dance) : scène, danseuses, bar (E : boire un verre, soigne).
 - Étoiles de recherche plus visibles (clignotent quand la police te voit) ; tour détruite = 5 étoiles.
 - Musique de la voiture : place le fichier `YTDown.com_..._256k.m4a` à la RACINE du dépôt (N = couper/relancer).
+
+## V10
+- Explosions animées (voiture, bombe, tour qui saute puis s'effondre). Épave en feu 3 s.
+- Itinéraire tracé sur la carte (plus de flèche jaune) ; touche la grande carte pour choisir une destination.
+- Montagne praticable (Mont Talco) avec route en spirale, forêts, 11 villes, 3 autoroutes, lacs, aéroport, voies ferrées + trains aléatoires (ils écrasent !).
+- Tir depuis la voiture (X / bouton 🔫) avec aide à la visée. Logo et icônes arrondies à la racine : logo.png, favicon*.png, apple-touch-icon.png.

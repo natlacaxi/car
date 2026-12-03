@@ -5,6 +5,7 @@ import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
 import { buildCountry } from './extras.js';
+import { buildCountry2 } from './country.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
@@ -65,7 +66,7 @@ export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
     this.solids = new Map();      // obstacles rangés par bloc
-    this.blocks = []; this.limit = 1600;             // rectangles de trottoir, pour les passants
+    this.blocks = []; this.limit = 1600; this.tickers = []; this.countryRoads = []; this.lakes = []; this.rails = []; this.heightAt = () => 0; this.trainHit = () => false;             // rectangles de trottoir, pour les passants
     this.time = 10; this.rain = false;
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
@@ -292,7 +293,8 @@ export class World {
     
     this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
     buildCountry(this, { mat, rnd, node });
-    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z });
+    const c2 = buildCountry2(this, { mat, rnd });
+    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z }, ...c2.landmarks);
 
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
@@ -411,7 +413,7 @@ export class World {
     u.cloud.value.set(0x20264a).lerp(new THREE.Color(0xffffff), day).lerp(new THREE.Color(0xffa07a), dusk * .7);
     if (this.rain) u.cloud.value.multiplyScalar(.45);
     this.ridge.position.set(focus.x, 0, focus.z); this.ridge.material.color.copy(u.horizon.value).multiply(new THREE.Color(0x8091b0));
-    this.signals(dt);
+    this.signals(dt); for (const f of this.tickers) f(dt);
     this.hemi.intensity = .65 + day * .4;
     this.sun.intensity = (.6 + day * 2.15) * (this.rain ? .35 : 1);
     this.sun.color.set(day < .2 ? 0x8fa8ff : 0xfff4e0).lerp(new THREE.Color(0xff9a50), dusk);

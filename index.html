@@ -10,14 +10,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body>
-<div id="loading">Construction de la ville…</div>
+<div id="loading"><div><img class="logo" src="logo.png" alt="Grand Talco Auto VI"><p>Construction de la ville…</p></div></div>
 
 <div id="rush"></div><div id="hurt"></div>
 <div id="hud">
@@ -38,8 +37,8 @@
     <button id="bGas" class="carOnly" data-hold="gas">▲<small>Gaz</small></button>
     <button id="bRev" class="carOnly" data-hold="rev">▼<small>Frein</small></button>
     <button id="bBrake" class="carOnly" data-hold="brake">🅿️<small>Drift</small></button>
-    <button id="bBomb" class="footOnly" data-tap="bomb" aria-label="Poser une bombe">💣</button>
-    <button id="bFire" class="footOnly" data-hold="fire" aria-label="Tirer">🔫<small>Tir</small></button>
+    <button id="bBomb" data-tap="bomb" aria-label="Poser une bombe">💣</button>
+    <button id="bFire" data-hold="fire" aria-label="Tirer">🔫<small>Tir</small></button>
     <button id="bBoost" class="carOnly" data-hold="boost">🔥<small>Nitro</small></button>
     <button id="bHorn" class="carOnly" data-tap="horn">📣</button>
   </div>
@@ -47,7 +46,7 @@
 
 <section class="screen" id="dialog" hidden><div class="speech glass"><b id="speaker"></b><p id="line"></p><small>Touche pour continuer ▶</small></div></section>
 <section class="screen" id="menu">
-  <h1>GRAND TALCO<span>AUTO VI</span></h1>
+  <img class="logo" src="logo.png" alt="Grand Talco Auto VI">
   <p class="sub">Roule. Explore. Échappe-toi.</p>
   <button class="primary" id="btnPlay">▶ Missions</button>
   <button id="btnFree">🌆 Mode libre</button>
@@ -67,7 +66,7 @@
   <label>Volant tactile à flèches <input type="checkbox" id="arrows"></label>
   <label>Accélération automatique (tactile) <input type="checkbox" id="autoGas"></label>
   <button id="full">⛶ Plein écran</button>
-  <div class="help glass"><b>Clavier</b><br>ZQSD / flèches : bouger · E : monter/descendre<br>Espace : saut / frein à main · Maj : courir / nitro<br>X ou clic : tirer · C : caméra · T : changer de héros · M : carte · N : radio · H : klaxon<br>B : poser une bombe · R : replacer · Échap : pause<br>Code : Entrée, C, H, Entrée = argent illimité<br><b>Manette</b> et <b>tactile</b> pris en charge.</div>
+  <div class="help glass"><b>Clavier</b><br>ZQSD / flèches : bouger · E : monter/descendre<br>Espace : saut / frein à main · Maj : courir / nitro<br>X ou clic : tirer (aussi en voiture) · B : bombe · carte (M) : touche la carte pour choisir une destination · C : caméra · T : changer de héros · M : carte · N : radio · H : klaxon<br>B : poser une bombe · R : replacer · Échap : pause<br>Code : Entrée, C, H, Entrée = argent illimité<br><b>Manette</b> et <b>tactile</b> pris en charge.</div>
   <button id="erase">🗑 Effacer la progression</button>
   <button data-back>← Retour</button>
 </section>
