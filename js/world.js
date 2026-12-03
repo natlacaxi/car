@@ -4,7 +4,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
-import { buildCivic, buildGarage } from './civic.js';
+import { buildCivic, buildGarage, buildHouses } from './civic.js';
 import { buildCountry } from './extras.js';
 import { buildCountry2 } from './country.js';
 
@@ -275,6 +275,8 @@ export class World {
         this.bank = buildBank(this, { mat, canvasTexture }, cx, cz);
       } else if ((i === -1 && k === 0) || (i === 1 && k === 0) || (i === -2 && k === -1)) {
         (this.civic ||= []).push(buildCivic(this, { mat, canvasTexture }, i === -1 ? 'hopital' : i === 1 ? 'police' : 'mairie', cx, cz));
+      } else if ((i === -3 && k === 0) || (i === -3 && k === 1) || (i === 3 && k === 0) || (i === 3 && k === -1) || (i === -2 && k === 1)) {
+        const hs = buildHouses(this, { mat }, cx, cz); (this.houses ||= []).push(...hs.houses); (this.homeStaff ||= []).push(...hs.staff);
       } else if (i === 0 && k === 1) {
         this.depot = { x: cx, z: cz }; this.box(mat(0x4a4d55), inner - 4, .06, inner - 4, cx, .23, cz);
         for (let t = -18; t <= 18; t += 9) this.box(white, .2, .04, 14, cx + t, .28, cz - 4);

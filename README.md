@@ -72,3 +72,7 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Bombes : déflagration énorme, encore plus dans un parking ou un bâtiment ; les voitures voisines sautent.
 - Escaliers des tours refaits (vraies marches, rampes), appartements plus détaillés, marquages routiers sans scintillement.
 - 5 nouvelles missions : Garde aux urgences, Patrouille de police, Ligne de bus 7, Poids lourd, Bagarre de rue.
+
+### Compléments V15
+- **Carte** : touche M (ou bouton) pour ouvrir la grande carte ; molette ou pincement = zoom, glisser = déplacer, toucher bref = choisir une destination, `+` / `-` / `0` au clavier. À fort zoom : maisons, hôpital, commissariat, mairie et parkings apparaissent.
+- **Maisons visitables** : 20 maisons dans cinq îlots résidentiels (salon-cuisine, chambre, salle de bain, habitants).

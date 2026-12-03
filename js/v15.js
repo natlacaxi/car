@@ -41,11 +41,11 @@ export function createV15(env) {
   function staff(s) {
     const [shirt, pants] = SKIN[s.type] || SKIN.visitor, p = new Person(scene, shirt, pants, { longHair: s.type === 'nurse' });
     const home = { x: s.x, z: s.z }, by = s.y || 0;
-    Object.assign(p, { x: s.x, z: s.z, y: by || .2, cap: s.cap, down: 0, dodges: false, jump: 0, corner: 0, hp: 3, staffType: s.type, pace: 1, point: () => home, hit: Walker.prototype.hit, lie: Walker.prototype.lie });
+    Object.assign(p, { x: s.x, z: s.z, y: by || .26, cap: s.cap, down: 0, dodges: false, jump: 0, corner: 0, hp: 3, staffType: s.type, pace: 1, point: () => home, hit: Walker.prototype.hit, lie: Walker.prototype.lie });
     p.update = function (dt) {
       const pl = P();
       if (this.down > 0) { this.lie(dt); return false; }
-      this.y = by || .2;
+      this.y = by || .26;
       const d = dist(this, pl);
       if (d < 14 && s.pose !== 'lie') this.cap = Math.atan2(pl.x - this.x, pl.z - this.z);
       this.animate(dt, 0);
@@ -56,6 +56,7 @@ export function createV15(env) {
     scene.add(p.group); walkers.push(p); return p;
   }
   for (const c of world.civic || []) for (const s of c.staff) staff(s);
+for (const s of world.homeStaff || []) staff(s);
 
   /* ---------- Voitures garées ---------- */
   function park(type, x, z, cap, y = 0, color, official = false) {

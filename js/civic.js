@@ -43,7 +43,7 @@ export function buildCivic(w, { mat, canvasTexture }, kind, cx, cz) {
   const bed = (x, z) => { solidBox(steel, 2.1, .5, 3.8, x, .55, z); B(white, 1.9, .3, 3.6, x, .95, z, false); B(white, .9, .2, .7, x, 1.2, z - 1.4, false); B(accent, 1.9, .06, 1.6, x, 1.12, z + .5, false); B(steel, 2.1, 1, .12, x, 1.1, z - 1.9, false); };
   const plant = (x, z) => { B(M(0x7a5232), .7, .6, .7, x, .35, z, false); B(M(0x2f7d3a), .9, 1.1, .9, x, 1.2, z, false); S(x - .4, x + .4, z - .4, z + .4, 2); };
   const light = (x, z) => B(lamp, 2.4, .1, .5, x, H - .1, z, false);
-  const floorLine = (m, x, z, lw, ld) => B(m, lw, .02, ld, x, .1, z, false);
+  const floorLine = (m, x, z, lw, ld) => B(m, lw, .02, ld, x, .265, z, false);
 
   // Coque : murs, façade vitrée, toit, corniche, enseigne
   wall('x', zb, X0, X1, [], wallM, H, .8); wall('z', X0, zb, zf, [], wallM, H, .8); wall('z', X1, zb, zf, [], wallM, H, .8);
@@ -58,7 +58,7 @@ export function buildCivic(w, { mat, canvasTexture }, kind, cx, cz) {
   B(trim, 12, .35, 4.2, 0, 6.2, zf + 2.3); for (const s of [-1, 1]) { B(trim, .45, 6, .45, s * 5.6, 3, zf + 4); S(s * 5.6 - .25, s * 5.6 + .25, zf + 3.75, zf + 4.25, 6); }
   B(lamp, 8, .1, .4, 0, 5.95, zf + 2.3, false);
   // Sol, plafonniers
-  B(floorM, 37.6, .06, zf - zb - 1, 0, .05, (zb + zf) / 2, false);
+  B(floorM, 37.6, .06, zf - zb - 1, 0, .23, (zb + zf) / 2, false);
   for (let x = -14; x <= 14; x += 7) for (let z = zb + 5; z < zf - 2; z += 7) light(x, z);
 
   const out = { name: K.name, kind, pos: { x: cx, z: cz }, door: { x: cx, z: cz + zf + 2 }, staff: [], bays: [], spawn: null };
@@ -195,4 +195,50 @@ export function buildGarage(w, { mat, canvasTexture }, cx, cz, label = 'P') {
     return best;
   };
   return { pos: { x: cx, z: cz }, heightAt, bays, name: 'Parking ' + label };
+}
+
+/* ---------- Quartier résidentiel : quatre maisons visitables par îlot (salon-cuisine, chambre, salle de bain) ---------- */
+export function buildHouses(w, { mat }, cx, cz) {
+  const M = (c, o = {}) => mat(c, { roughness: .85, ...o });
+  const walls = [M(0xe8dcc4), M(0xd9a77f), M(0xc9d3dd), M(0xe6c7a1)], roofs = [M(0xa4452f), M(0x7a3b2c), M(0x555b66)];
+  const inner = M(0xf4f1ea), wood = M(0x6a4a2c), dark = M(0x2b2e35), grass = M(0x4f9a43), white = M(0xf4f4f4), sofaM = M(0x7a3f3f), bedM = M(0x3f5f7a), rug = M(0xa4503f), tileM = M(0xb59a7a), bathM = M(0x9fc3d6);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9ed0e6, transparent: true, opacity: .35, roughness: .1, metalness: .3, depthWrite: false });
+  const lampM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), screen = new THREE.MeshBasicMaterial({ color: 0x3a6fd8 }), green = M(0x3c7d34);
+  const out = { houses: [], staff: [] };
+  [[-12.5, -12.5], [12.5, -12.5], [-12.5, 12.5], [12.5, 12.5]].forEach(([sx, sz], n) => {
+    const f = sz > 0 ? 1 : -1, W = 19, D = 17, hx = cx + sx, hz = cz + sz, H = 4.6;
+    const B = (m, bw, bh, bd, x, y, z, sh = true) => w.box(m, bw, bh, bd, hx + x, y, hz + z * f, sh);
+    const S = (x0, x1, z0, z1, h = 5) => { const a = z0 * f, b = z1 * f; w.addSolid(hx + x0, hx + x1, hz + Math.min(a, b), hz + Math.max(a, b), h); };
+    const SB = (m, bw, bh, bd, x, y, z) => { B(m, bw, bh, bd, x, y, z); S(x - bw / 2, x + bw / 2, z - bd / 2, z + bd / 2, y + bh / 2); };
+    const wall = (axis, fixed, lo, hi, gaps, m = inner, t = .5) => {
+      let cur = lo;
+      const seg = (a, b) => { const l = b - a; if (l < .05) return; const c = (a + b) / 2;
+        if (axis === 'x') { B(m, l, H, t, c, H / 2, fixed); S(a, b, fixed - t / 2, fixed + t / 2, H); } else { B(m, t, H, l, fixed, H / 2, c); S(fixed - t / 2, fixed + t / 2, a, b, H); } };
+      for (const [c, gw] of gaps) { seg(cur, c - gw / 2); cur = c + gw / 2; if (axis === 'x') B(m, gw, H - 2.6, t, c, 2.6 + (H - 2.6) / 2, fixed); else B(m, t, H - 2.6, gw, fixed, 2.6 + (H - 2.6) / 2, c); }
+      seg(cur, hi);
+    };
+    const wm = walls[n % 4];
+    wall('x', -D / 2, -W / 2, W / 2, [], wm, .6); wall('z', -W / 2, -D / 2, D / 2, [], wm, .6); wall('z', W / 2, -D / 2, D / 2, [], wm, .6);
+    wall('x', D / 2, -W / 2, W / 2, [[-4, 2.6]], wm, .6);
+    for (const x of [-7, 3, 7]) B(glass, 2.4, 1.5, .2, x, 2.3, D / 2 + .35, false);
+    for (const z of [-4, 4]) { B(glass, .2, 1.5, 2.4, -W / 2 - .35, 2.3, z, false); B(glass, .2, 1.5, 2.4, W / 2 + .35, 2.3, z, false); }
+    B(roofs[n % 3], W + 1.4, .4, D + 1.4, 0, H + .2, 0); B(wm, W + .4, .5, D + .4, 0, H + .65, 0); B(M(0x555b66), 1.6, 2.2, 1.6, 6, H + 1.6, -4);
+    B(M(0xb9b4a8), 4.4, .22, 2.2, -4, .3, D / 2 + 1.3); B(M(0x6b4a2f), 2.2, 2.6, .15, -4, 1.5, D / 2 + .1, false);
+    B(tileM, W - 1, .06, D - 1, 0, .23, 0, false); B(grass, W + 3, .06, 4.2, 0, .23, D / 2 + 3.4, false);
+    for (const x of [-4, 4]) B(lampM, 2, .08, .5, x, H - .1, 3, false);
+    // Cloisons : chambre | salle de bain au fond, séjour devant
+    wall('x', -1, -W / 2 + .4, W / 2 - .4, [[-4.5, 2.4], [5.5, 2.4]]); wall('z', 1, -D / 2 + .4, -1, []);
+    // Chambre
+    SB(bedM, 2.2, .6, 3.4, -5.5, .55, -5.3); B(white, 2, .2, .8, -5.5, 1, -6.6, false); SB(wood, 2.6, 2.6, .8, -8, 1.5, -7.9); SB(wood, .6, .55, .6, -3.4, .5, -7.6); B(lampM, .3, .3, .3, -3.4, 1, -7.6, false);
+    // Salle de bain
+    SB(white, 2.4, .7, 1.1, 6.5, .6, -7.6); SB(white, .8, .8, .6, 8.4, .6, -4); SB(white, .7, .9, .5, 3.4, .6, -7.8); B(glass, 1.6, .9, .05, 3.4, 2.3, -8.1, false);
+    // Séjour : canapé, télé, tapis, table, cuisine
+    B(rug, 5, .02, 3.4, -3, .27, 3.6, false); SB(sofaM, 3.6, .9, 1.1, -3, .7, 1.7); SB(dark, 2.4, 1.1, .4, -3, .8, 7.7); B(screen, 2.1, .9, .06, -3, 1.2, 7.45, false); SB(wood, 1.8, .45, 1, -3, .45, 4.4);
+    SB(white, .9, .95, 6, 8.6, .75, 4.5); SB(white, 1.1, 2.1, 1, 8.6, 1.3, 7.8); SB(wood, 1.8, .8, 1.8, 3.2, .65, 3.6); for (const [dx, dz] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) B(wood, .5, .5, .5, 3.2 + dx, .5, 3.6 + dz, false);
+    SB(green, .7, 1.5, .7, -8.4, .9, 1.8);
+    out.houses.push({ x: hx, z: hz, w: W, d: D, door: { x: hx - 4, z: hz + (D / 2 + 2.4) * f } });
+    out.staff.push({ type: 'visitor', x: hx + 1, z: hz + 4.4 * f, cap: 0, pose: 'stand', y: .26 });
+    if (n % 2) out.staff.push({ type: 'nurse', x: hx - 5.5, z: hz - 5.3 * f, cap: 0, pose: 'lie', y: 1.15 });
+  });
+  return out;
 }
