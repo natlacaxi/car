@@ -812,7 +812,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   document.body.classList.toggle('playing', id === null);
 }
-function menu() { ex.reset(); clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; arrow.visible = false; world.rain = false; world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
+function menu() { ex.reset(); clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; world.rain = false; world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
 function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; release(); show('pause'); }
 function resume() { G.mode = 'play'; release(); show(null); sound.init(); }
 function levels() {
