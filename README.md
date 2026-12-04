@@ -76,3 +76,7 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 ### Compléments V15
 - **Carte** : touche M (ou bouton) pour ouvrir la grande carte ; molette ou pincement = zoom, glisser = déplacer, toucher bref = choisir une destination, `+` / `-` / `0` au clavier. À fort zoom : maisons, hôpital, commissariat, mairie et parkings apparaissent.
 - **Maisons visitables** : 20 maisons dans cinq îlots résidentiels (salon-cuisine, chambre, salle de bain, habitants).
+
+- **Carte** (corrigée) : boutons ✕ (fermer), ＋ / － (zoom), ◎ (me recentrer), 🚫 (effacer la destination) ; Échap ferme aussi. Un toucher bref choisit une destination sans fermer la carte.
+- **Routes de campagne retracées** : jonctions arrondies, axe jaune en tirets, bords blancs.
+- **Stabilité** : une erreur isolée ne gèle plus le jeu (la boucle continue et se met en pause après des erreurs répétées).

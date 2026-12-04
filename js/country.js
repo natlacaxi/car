@@ -219,7 +219,12 @@ export function buildCountry2(w, { mat, rnd }) {
     for (let i = 1; i <= n; i++) {
       const t = i / n, o = i === n ? 0 : amp * Math.sin(t * 9 + ph) * Math.sin(t * PI), q = [x0 + (x1 - x0) * t + px * o, z0 + (z1 - z0) * t + pz * o];
       const len = Math.hypot(q[0] - prev[0], q[1] - prev[1]), a = Math.atan2(q[0] - prev[0], q[1] - prev[1]), mx = (prev[0] + q[0]) / 2, mz = (prev[1] + q[1]) / 2;
-      B(asphalt, wd, .05, len + 1.2, mx, .04, mz, a); B(white, .25, .06, len * .55, mx, .05, mz, a); roads.push([prev[0], prev[1], q[0], q[1], wd]); prev = q;
+      B(asphalt, wd, .05, len + 1.2, mx, .04, mz, a); w.put(asphalt, new THREE.CylinderGeometry(wd / 2, wd / 2, .05, 20), q[0], .04, q[1]);
+      // Marquage retracé : axe jaune en tirets, bords blancs continus, posés au-dessus du bitume (pas de scintillement)
+      const ux = Math.sin(a), uz = Math.cos(a), nx = Math.cos(a), nz = -Math.sin(a);
+      for (let d = 3; d < len - 3; d += 9) B(yellow, .22, .03, 4, prev[0] + ux * d, .085, prev[1] + uz * d, a);
+      for (const e of [-1, 1]) B(white, .16, .03, Math.max(.1, len - 1), mx + nx * e * (wd / 2 - .55), .085, mz + nz * e * (wd / 2 - .55), a);
+      roads.push([prev[0], prev[1], q[0], q[1], wd]); prev = q;
     }
   };
   const clampK = v => Math.max(-4, Math.min(4, Math.round(v / 64))) * 64;

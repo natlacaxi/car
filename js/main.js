@@ -642,7 +642,7 @@ const MAP = { zoom: 1, cx: 0, cz: 0 }, mapPtr = new Map();
 const mapScale = () => (($('map').width) / (world.limit * 2 + 20)) * MAP.zoom;
 const mapPoint = (e) => { const r = $('map').getBoundingClientRect(), sc = mapScale(), S = $('map').width; return { x: MAP.cx + ((e.clientX - r.left) / r.width - .5) * S / sc, z: MAP.cz + ((e.clientY - r.top) / r.height - .5) * S / sc }; };
 function openBigMap(on) {
-  G.bigMap = on; $('map').classList.toggle('big', on); $('map').width = $('map').height = on ? 720 : 300;
+  G.bigMap = on; document.body.classList.toggle('mapOpen', on); $('map').classList.toggle('big', on); $('map').width = $('map').height = on ? 720 : 300;
   if (on) { const me = vehicle || player; MAP.zoom = 6; MAP.cx = me.x; MAP.cz = me.z; }
 }
 $('map').addEventListener('pointerdown', e => {
@@ -664,7 +664,10 @@ const mapEnd = e => {
 };
 $('map').addEventListener('pointerup', mapEnd); $('map').addEventListener('pointercancel', mapEnd);
 $('map').addEventListener('wheel', e => { if (!G.bigMap) return; e.preventDefault(); const before = mapPoint(e); MAP.zoom = Math.max(.6, Math.min(40, MAP.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18))); const after = mapPoint(e); MAP.cx += before.x - after.x; MAP.cz += before.z - after.z; }, { passive: false });
-addEventListener('keydown', e => { if (!G.bigMap) return; if (e.key === '+' || e.key === '=') MAP.zoom = Math.min(40, MAP.zoom * 1.3); if (e.key === '-') MAP.zoom = Math.max(.6, MAP.zoom / 1.3); if (e.key === '0') { const me = vehicle || player; MAP.cx = me.x; MAP.cz = me.z; } });
+const mapMe = () => { const me = vehicle || player; MAP.cx = me.x; MAP.cz = me.z; };
+$('mapClose').onclick = () => openBigMap(false); $('mapIn').onclick = () => MAP.zoom = Math.min(40, MAP.zoom * 1.5); $('mapOut').onclick = () => MAP.zoom = Math.max(.6, MAP.zoom / 1.5); $('mapMe').onclick = mapMe;
+$('mapClear').onclick = () => { G.waypoint = null; toast('Destination effacée'); };
+addEventListener('keydown', e => { if (G.bigMap && e.key === 'Escape') return openBigMap(false); if (!G.bigMap) return; if (e.key === '+' || e.key === '=') MAP.zoom = Math.min(40, MAP.zoom * 1.3); if (e.key === '-') MAP.zoom = Math.max(.6, MAP.zoom / 1.3); if (e.key === '0') { const me = vehicle || player; MAP.cx = me.x; MAP.cz = me.z; } });
 function drawMap() {
   const me = vehicle || player, big = G.bigMap, S = $('map').width, scale = big ? mapScale() : 1.5;
   ctx.fillStyle = '#14587d'; ctx.fillRect(0, 0, S, S);
@@ -833,6 +836,10 @@ function step(dt) {
 const clock = new THREE.Clock();
 let mapTimer = 0;
 renderer.setAnimationLoop(() => {
+  try { frame(); } catch (err) { console.error('frame', err); G.errs = (G.errs || 0) + 1; if (G.errs > 30) { G.errs = 0; try { forceExit(); G.mode === 'play' && pause(); } catch {} } }
+  try { if (fancy) composer.render(); else renderer.render(scene, camera); } catch (err) { console.error('render', err); }
+});
+function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, .066), playing = G.mode === 'play';
   if (playing) adapt(raw);
   if (playing) step(dt);
@@ -848,8 +855,7 @@ renderer.setAnimationLoop(() => {
   grade.uniforms.speed.value = Math.min(1.5, Math.max(0, (Math.abs(vehicle?.speed || 0) - 25) / 40)) * (vehicle?.boosting ? 1.4 : 1);
   grade.uniforms.night.value = world.nightLevel || 0;
   bloom.strength = .08 + (world.nightLevel || 0) * .3; bloom.threshold = .94 - (world.nightLevel || 0) * .08;
-  if (fancy) composer.render(); else renderer.render(scene, camera);
-});
+}
 
 /* ---------- Menus ---------- */
 function show(id) {

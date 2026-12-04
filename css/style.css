@@ -157,3 +157,9 @@ select { font: inherit; padding: 6px; border-radius: 8px; }
 #fade { position: fixed; inset: 0; z-index: 6; background: #000; color: #fff; display: grid; place-items: center; font: 800 22px system-ui, sans-serif; text-align: center; padding: 20px; opacity: 0; pointer-events: none; }
 body > canvas { touch-action: none; }
 @media (pointer: coarse) { #bPunch { right: calc(166px + var(--r)); bottom: calc(100px + var(--b)); } .driving #bPunch { display: none; } }
+
+/* Boutons de la grande carte */
+#mapTools { display: none; position: fixed; z-index: 7; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); flex-direction: column; gap: 8px; }
+body.mapOpen #mapTools { display: flex; }
+#mapTools button { width: 48px; height: 48px; border-radius: 14px; border: 2px solid #fffc; background: #0b1020e6; color: #fff; font: 700 22px system-ui, sans-serif; touch-action: manipulation; }
+#mapTools #mapClose { background: #b91c1c; }

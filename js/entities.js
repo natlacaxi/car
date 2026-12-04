@@ -471,7 +471,7 @@ export class Walker extends Person {
   update(dt, car) {
     let scared = false;
     if (this.down > 0) { this.lie(dt); return false; }
-    if (this.brain) { const r = this.brain(dt, car); if (r !== undefined) return r; }
+    if (this.brain) { const r = this.brain(this, dt, car); if (r !== undefined) return r; }
     if (car && Math.abs(car.speed) < 6) this.dodges = Math.random() < .55;
     if (this.dodges !== false && car && Math.abs(car.speed) > 7 && Math.hypot(car.x - this.x, car.z - this.z) < 4.2 && this.jump <= 0) {
       const a = Math.atan2(this.x - car.x, this.z - car.z);

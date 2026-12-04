@@ -49,7 +49,7 @@ export function buildDistricts(w, H) {
     box(asphalt, W, .06, 64, node(i), .03, s * 302); box(asphalt, 64, .06, W, s * 302, .03, node(i));
   }
   for (let t = -RING + 8; t < RING; t += 8) for (const s of [-1, 1]) {
-    box(yellow, 3.5, .02, .22, t, .07, s * RING); box(yellow, .22, .02, 3.5, s * RING, .07, t);
+    box(yellow, 3.5, .03, .22, t, .085, s * RING); box(yellow, .22, .03, 3.5, s * RING, .085, t);
   }
   const near = t => Math.abs(t - Math.round(t / 64) * 64) < 9;
   for (let t = -RING + 10; t < RING; t += 44) for (const s of [-1, 1]) for (const [x, z] of [[t, s * 321], [s * 321, t]]) {

@@ -21,6 +21,7 @@ export function initInput() {
   for (const b of document.querySelectorAll('[data-hold],[data-tap]')) {
     const end = () => { if (b.dataset.hold) held[b.dataset.hold] = false; b.classList.remove('on'); };
     b.addEventListener('pointerdown', e => {
+      if (b.id === 'map' && b.classList.contains('big')) return;   // la grande carte se manipule elle-même (déplacer, zoomer, choisir)
       e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on');
       if (b.dataset.hold) held[b.dataset.hold] = true;
       if (b.dataset.tap) pressed.add(b.dataset.tap);
