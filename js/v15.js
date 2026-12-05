@@ -260,6 +260,7 @@ for (const s of world.homeStaff || []) staff(s);
     return { kind: 'boat', g, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 26 };
   }
   const crafts = [buildPlane(880, 250, Math.PI / 2), buildPlane(1060, 298, Math.PI / 2, 0xfff1c2, 0xb91c1c), buildBoat(262, 431, 0), buildBoat(300, 436, .2, 0xe0e7ff), buildBoat(-18, 470, Math.PI, 0xfde68a)];
+  st.crafts = crafts;
   world.landmarks?.push({ name: 'Piste d’avion', x: 880, z: 250 });
   const isWater = (x, z) => z > 428 || (world.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r - 4);
   const nearCraft = () => { const p = P(); return !st.craft && !getVehicle() && !ex.flying && crafts.find(c => dist(c, p) < c.r && p.y < 1.5); };

@@ -82,8 +82,15 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - **Stabilité** : une erreur isolée ne gèle plus le jeu (la boucle continue et se met en pause après des erreurs répétées).
 
 ### Compléments (suite)
-- **Radio** : trois titres (`music-flowers`, `music-lunch`, `music-rhymo`, hébergés sur natlacaxi.github.io/car/) qui défilent automatiquement dans cet ordre. Le bouton radio (ou N) passe au titre suivant, puis coupe la radio.
+- **Radio** : trois titres (`music-flowers`, `music-lunch`, `music-rhyno`, hébergés sur natlacaxi.github.io/car/) qui défilent automatiquement dans cet ordre. Le bouton radio (ou N) passe au titre suivant, puis coupe la radio.
 - **Mobilier urbain** : lampadaires et poteaux s'arrachent, arbres et palmiers se déracinent quand on roule dedans (ils sont remplacés après un moment). Au-delà d'environ 80 km/h, un arbre est mortel.
 - **Mort** : chute au ralenti, écran qui rougit puis noir ; réveil allongé dans un lit de l'hôpital, puis le personnage se lève.
 - **Routes** : réseau de campagne refait (routes droites avec virages arrondis au lieu d'un fouillis de routes aléatoires). Hameaux placés le long des routes.
 - **Avion** repensé (fuselage lisse, ailes, moteurs à hélices, train d'atterrissage). **Appartements** : parquet, carrelage, murs d'accent colorés.
+
+## Version 17
+- **Version affichée** en petit sur l'écran d'accueil (fichier `js/version.js` : à augmenter de 1 à chaque livraison).
+- **Diagnostic** : touches Entrée, D, G, Entrée (dans l'ordre) ouvrent un rapport qui teste le moteur, le monde, les véhicules, la carte, les missions et les trois musiques. Bouton « Copier » pour envoyer le rapport.
+- **Carte** : icônes (🏥 🚓 🏛️ 🅿️ 🏦 ✈️ ⚓ 🚌), noms de lieux, avenues, arbres et lampadaires à fort zoom, boussole, échelle, coordonnées, mode « suivi » (◎) et liste de destinations rapides en bas.
+- **Graphismes** : netteté accrue, aberration chromatique légère, grain de film, ombres plus fines (appareils puissants) ; l'option « Beau » monte aussi la résolution.
+- **Musique** : le troisième titre est `music-rhyno.m4a`.
