@@ -79,7 +79,42 @@ export class World {
   addSolid(minX, maxX, minZ, maxZ, h, y0, y1) {
     const k = this.key((minX + maxX) / 2, (minZ + maxZ) / 2);
     if (!this.solids.has(k)) this.solids.set(k, []);
-    this.solids.get(k).push({ minX, maxX, minZ, maxZ, h, y0, y1 });
+    const o = { minX, maxX, minZ, maxZ, h, y0, y1 }; this.solids.get(k).push(o); o.key = k; return o;
+  }
+  // Éléments cassables : liste des éléments proches (sans ceux déjà cassés)
+  propsNear(x, z, r = 8) {
+    const out = [], x0 = Math.floor((x - r) / 32), x1 = Math.floor((x + r) / 32), z0 = Math.floor((z - r) / 32), z1 = Math.floor((z + r) / 32);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) for (const p of this.propGrid?.get(i + ',' + j) || []) if (!this.props[p[0]].broken.has(p[1]) && Math.hypot(p[2] - x, p[3] - z) <= r) out.push(p);
+    return out;
+  }
+  // Casse un lampadaire / déracine un arbre : retire l'instance et le obstacle, lance l'élément qui tombe
+  breakProp(kind, i, dx, dz, power = 1) {
+    const P = this.props[kind]; if (!P || P.broken.has(i)) return false; P.broken.add(i);
+    const piv = new THREE.Group(), v = P.list[i], m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0), saved = [];
+    piv.position.set(v[0], 0, v[1]);
+    for (const im of P.meshes) {
+      im.getMatrixAt(i, m4); saved.push(m4.clone());
+      const me = new THREE.Mesh(im.geometry, im.material); m4.decompose(me.position, me.quaternion, me.scale); me.position.x -= v[0]; me.position.z -= v[1];
+      me.castShadow = true; piv.add(me); im.setMatrixAt(i, zero); im.instanceMatrix.needsUpdate = true;
+    }
+    this.scene.add(piv);
+    const s = P.solids[i], arr = s && this.solids.get(s.key); if (arr) { const k = arr.indexOf(s); if (k >= 0) arr.splice(k, 1); }
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    this.debris.push({ piv, kind, P, i, saved, t: 0, tilt: 0, w: .6 * power, max: kind === 'poles' ? 1.5 : 1.38, dx, dz, axis: new THREE.Vector3(dz, 0, -dx), lift: kind === 'poles' ? 0 : .9, slide: (kind === 'poles' ? .4 : 1.6) * power });
+    return true;
+  }
+  updateDebris(dt) {
+    for (let n = this.debris.length - 1; n >= 0; n--) {
+      const d = this.debris[n]; d.t += dt;
+      if (d.tilt < d.max) { d.w += dt * (d.kind === 'poles' ? 4.5 : 3.2); d.tilt = Math.min(d.max, d.tilt + d.w * dt); }
+      const k = d.tilt / d.max; d.piv.quaternion.setFromAxisAngle(d.axis, d.tilt);
+      d.piv.position.set(d.P.list[d.i][0] + d.dx * d.slide * k, d.lift * Math.sin(Math.min(1, k * 1.6) * Math.PI) * .8, d.P.list[d.i][1] + d.dz * d.slide * k);
+      if (d.t > 100) {            // le mobilier urbain est remplacé au bout d'un moment
+        this.scene.remove(d.piv); d.P.meshes.forEach((im, j) => { im.setMatrixAt(d.i, d.saved[j]); im.instanceMatrix.needsUpdate = true; });
+        const s = d.P.solids[d.i]; if (s) { if (!this.solids.has(s.key)) this.solids.set(s.key, []); this.solids.get(s.key).push(s); }
+        d.P.broken.delete(d.i); this.debris.splice(n, 1);
+      }
+    }
   }
   // Repousse un cercle hors des obstacles ; renvoie la normale du choc
   collide(p, r) {
@@ -206,11 +241,11 @@ export class World {
       return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .5 });
     });
 
-    const trunks = [], crowns = [], palms = [];
+    const trunks = [], crowns = [], palms = [], treeS = [], palmS = [];
     const tree = (x, z, palm = false) => {
       if (palm) palms.push([x, z, .85 + rnd() * .35, rnd() * 6.3]);
       else { trunks.push([x, z]); crowns.push([x, z, .85 + rnd() * .4, rnd() * 6.3]); }
-      this.addSolid(x - .35, x + .35, z - .35, z + .35, 3);
+      (palm ? palmS : treeS).push(this.addSolid(x - .35, x + .35, z - .35, z + .35, 3));
     };
 
     const tower = (x, z, w, d, h) => {
@@ -244,7 +279,7 @@ export class World {
       this.addSolid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, h);
     };
 
-    const poles = [], bulbs = [];
+    const poles = [], bulbs = [], arms = [], poleS = [];
     const bench = (x, z, ry) => {
       this.put(mat(0x7a5232), new THREE.BoxGeometry(2.4, .15, .8), x, .75, z, ry);
       this.put(mat(0x2b2e35), new THREE.BoxGeometry(2.2, .55, .12), x, .45, z, ry);
@@ -297,8 +332,8 @@ export class World {
         const x = cx + sx * (inner / 2 - .6), z = cz + sz * (inner / 2 - .6);
         if (sx === sz) {
           poles.push([x, z]); bulbs.push([x + sx * 1.1, z]);
-          this.box(mat(0x2b2e35), 1.4, .14, .14, x + sx * .6, 6.3, z);
-          this.addSolid(x - .2, x + .2, z - .2, z + .2, 3);
+          arms.push([x + sx * .6, z]);
+          poleS.push(this.addSolid(x - .2, x + .2, z - .2, z + .2, 3));
         } else this.put(mat(0xc0392b), new THREE.CylinderGeometry(.22, .28, .8, 10), x, .6, z);
       }
     }
@@ -313,12 +348,12 @@ export class World {
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
       list.forEach((v, i) => { o.scale.setScalar(1); o.rotation.set(0, 0, 0); place(o, v); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-      m.castShadow = shadow; m.receiveShadow = true; this.scene.add(m);
+      m.castShadow = shadow; m.receiveShadow = true; this.scene.add(m); return m;
     };
-    instance(new THREE.CylinderGeometry(.22, .36, 4, 8).translate(0, 2, 0), mat(0x6b4a2f), trunks, (o, [x, z]) => o.position.set(x, 0, z));
+    const mTrunk = instance(new THREE.CylinderGeometry(.22, .36, 4, 8).translate(0, 2, 0), mat(0x6b4a2f), trunks, (o, [x, z]) => o.position.set(x, 0, z));
     const balls = [[0, 0, 0, 1.9], [1.3, -.4, .4, 1.3], [-1.2, -.2, -.5, 1.4], [.2, 1.2, -.3, 1.3], [-.3, -.3, 1.2, 1.2]]
       .map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, LOW ? 0 : 1).translate(x, y + 5.2, z));
-    instance(mergeGeometries(balls), mat(0x3c7d34, { flatShading: true, roughness: 1 }), crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
+    const mCrown = instance(mergeGeometries(balls), mat(0x3c7d34, { flatShading: true, roughness: 1 }), crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
     const trunk = [], fronds = [];
     for (let i = 0; i < 7; i++) trunk.push(new THREE.CylinderGeometry(.2 + (6 - i) * .025, .24 + (6 - i) * .025, 1.15, 8).translate(Math.pow(i / 7, 2) * .9, i * 1.1 + .55, 0));
     for (let i = 0; i < 9; i++) {
@@ -330,11 +365,20 @@ export class World {
       g.computeVertexNormals(); g.rotateY(i * .698); g.translate(.9, 7.8, 0); fronds.push(g);
     }
     const place = (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; };
-    instance(mergeGeometries(trunk), mat(0x8a6a45), palms, place);
-    instance(mergeGeometries(fronds), mat(0x2f9150, { side: THREE.DoubleSide }), palms, place);
-    instance(new THREE.CylinderGeometry(.11, .18, 6.4, 8).translate(0, 3.2, 0), mat(0x2b2e35, { metalness: .5 }), poles, (o, [x, z]) => o.position.set(x, 0, z), false);
+    const mPalmT = instance(mergeGeometries(trunk), mat(0x8a6a45), palms, place);
+    const mPalmF = instance(mergeGeometries(fronds), mat(0x2f9150, { side: THREE.DoubleSide }), palms, place);
+    const mPole = instance(new THREE.CylinderGeometry(.11, .18, 6.4, 8).translate(0, 3.2, 0), mat(0x2b2e35, { metalness: .5 }), poles, (o, [x, z]) => o.position.set(x, 0, z), false);
+    const mArm = instance(new THREE.BoxGeometry(1.4, .14, .14).translate(0, 6.3, 0), mat(0x2b2e35, { metalness: .5 }), arms, (o, [x, z]) => o.position.set(x, 0, z), false);
     this.lampMat = new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc35b, emissiveIntensity: 0 });
-    instance(new THREE.BoxGeometry(.8, .22, .45), this.lampMat, bulbs, (o, [x, z]) => o.position.set(x, 6.2, z), false);
+    const mBulb = instance(new THREE.BoxGeometry(.8, .22, .45), this.lampMat, bulbs, (o, [x, z]) => o.position.set(x, 6.2, z), false);
+    // Éléments cassables : arbres (déracinés), palmiers, lampadaires
+    this.props = {
+      trees: { list: trunks, meshes: [mTrunk, mCrown], solids: treeS, r: .45, broken: new Set(), h: 7 },
+      palms: { list: palms, meshes: [mPalmT, mPalmF], solids: palmS, r: .4, broken: new Set(), h: 8 },
+      poles: { list: poles, meshes: [mPole, mArm, mBulb], solids: poleS, r: .25, broken: new Set(), h: 6.4 },
+    };
+    this.propGrid = new Map(); this.debris = [];
+    for (const [kind, P] of Object.entries(this.props)) P.list.forEach((v, i) => { const k = Math.floor(v[0] / 32) + ',' + Math.floor(v[1] / 32); if (!this.propGrid.has(k)) this.propGrid.set(k, []); this.propGrid.get(k).push([kind, i, v[0], v[1]]); });
     // Halos de lumière au sol, visibles la nuit
     const halo = canvasTexture(128, (g, s) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#ffcc77'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
     this.poolMat = new THREE.MeshBasicMaterial({ map: halo, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });

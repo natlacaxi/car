@@ -152,21 +152,50 @@ for (const s of world.homeStaff || []) staff(s);
   };
 
   /* ---------- Mort et réveil à l'hôpital ---------- */
+  // Mort : chute au ralenti, vision qui rougit puis noir ; réveil allongé dans un lit de l'hôpital, puis le joueur se lève
+  const hosp = () => (world.civic || []).find(c => c.kind === 'hopital');
+  const fadeEl = () => $('fade');
+  const setFade = (bg, op, text = '', dur = 1) => { const f = fadeEl(); if (!f) return; f.style.transition = `opacity ${dur}s, background ${dur}s`; f.style.background = bg; f.style.opacity = op; f.textContent = text; };
   st.knockout = () => {
-    const h = (world.civic || []).find(c => c.kind === 'hopital'), pl = P();
-    forceExit();
-    const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose?.();
-    crime.reset(); G.hp = 100; G.wanted = 0; G.copWant = null; G.hidden = 0; G.busted = 0;
-    const sp = h?.spawn ?? { x: 12, z: 24 };
-    Object.assign(pl, { x: sp.x, z: sp.z, y: 0, vy: 0, cap: Math.PI }); G.footCam = Math.PI; G.snapCam = true; st.yaw = 0; st.pitch = 0;
-    const f = $('fade'); if (f) { f.textContent = '💀 Tu es mort…'; f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.textContent = '🏥 Réveil à l’hôpital de Talco'; }, 1300); setTimeout(() => { f.style.transition = 'opacity 1.6s'; f.style.opacity = 0; }, 2300); }
-    toast(`🏥 Tu te réveilles à l’hôpital : ${fee} $ de frais`);
+    if (st.dying || st.waking) return;
+    const pl = P(); forceExit(); st.craft = null; pl.group.visible = true;
+    st.dying = { t: 0, ph: 0, x: pl.x, z: pl.z }; sound.lose?.(); G.shake = Math.max(G.shake, .6);
+    toast('💀 Tu es mort…');
   };
+  st.lifeTick = dt => {
+    const pl = P();
+    if (st.dying) {
+      const d = st.dying; d.t += dt; const k = Math.min(1, d.t / .6), e = 1 - (1 - k) * (1 - k);
+      pl.rig.rotation.x = -1.5 * e; pl.rig.position.y = .25 * e; pl.x = d.x - Math.sin(pl.cap) * .9 * e; pl.z = d.z - Math.cos(pl.cap) * .9 * e;
+      for (const [sh] of pl.arms) { sh.rotation.x = -.4 * e; sh.rotation.z = 0; }
+      st.zoom += (1.7 - st.zoom) * Math.min(1, dt * 1.4); st.pitch += (7 - st.pitch) * Math.min(1, dt * 1.4);
+      if (d.ph === 0 && d.t > .5) { d.ph = 1; setFade('rgba(150,0,0,.6)', 1, '', 1.2); }
+      if (d.ph === 1 && d.t > 1.9) { d.ph = 2; setFade('#000', 1, '💀 Tu es mort…', .9); }
+      if (d.ph === 2 && d.t > 3.4) {
+        st.dying = null;
+        const h = hosp(), fee = Math.min(save.money, 100); save.money -= fee; persist();
+        crime.reset(); G.hp = 100; G.wanted = 0; G.copWant = null; G.hidden = 0; G.busted = 0; G.shake = 0;
+        const bed = h ? { x: h.pos.x + 12, z: h.pos.z - 8 } : { x: 12, z: 24 };
+        Object.assign(pl, { x: bed.x, z: bed.z, y: 0, vy: 0, cap: Math.PI }); pl.rig.rotation.x = -1.5; pl.rig.position.y = 1.15;
+        G.footCam = Math.PI; G.snapCam = true; st.yaw = 0; st.pitch = 4; st.zoom = 1;
+        st.waking = { t: 0, ph: 0, fee, to: h?.spawn ?? { x: 12, z: 24 } };
+        setFade('#000', 1, '🏥 Hôpital de Talco…', .01); setTimeout(() => setFade('#000', 0, '', 1.8), 700);
+      }
+      return;
+    }
+    const w = st.waking; w.t += dt;
+    if (w.t < 2.6) { pl.rig.rotation.x = -1.5; pl.rig.position.y = 1.15 + Math.sin(w.t * 2) * .02; return; }      // allongé dans le lit
+    const k = Math.min(1, (w.t - 2.6) / 1.4), e = k * k * (3 - 2 * k);
+    pl.rig.rotation.x = -1.5 * (1 - e); pl.rig.position.y = 1.15 * (1 - e); pl.x += (w.to.x - pl.x) * Math.min(1, dt * 3); pl.z += (w.to.z - pl.z) * Math.min(1, dt * 3);
+    if (k >= 1) { pl.rig.rotation.x = 0; pl.rig.position.y = 0; pl.y = 0; st.waking = null; st.pitch = 0; toast(`🏥 Tu te réveilles à l’hôpital : ${w.fee} $ de frais de soins`); }
+  };
+  Object.defineProperty(st, 'locked', { get: () => !!(st.dying || st.waking) });
 
   /* ---------- Onde de choc des bombes ---------- */
   st.shockwave = (x, z) => {
     const near = [...traffic, ...police, ...st.parked];
     const inBuilding = (world.garages || []).some(g => Math.abs(g.pos.x - x) < 22 && Math.abs(g.pos.z - z) < 22) || (world.civic || []).some(c => Math.abs(c.pos.x - x) < 20 && Math.abs(c.pos.z - z) < 24);
+    for (const [kind, i] of world.propsNear(x, z, inBuilding ? 40 : 28)) world.breakProp(kind, i, world.props[kind].list[i][0] - x, world.props[kind].list[i][1] - z, 2);
     const R = inBuilding ? 52 : 34; G.shake = Math.max(G.shake, inBuilding ? 2 : 1.3);
     ex.explode(x, 6, z, inBuilding ? 7 : 5, .08); ex.explode(x + 5, 3, z - 4, 4.5, .18); ex.explode(x - 5, 3, z + 4, 4.5, .26);
     if (inBuilding) { ex.explode(x, 12, z, 6, .35); ex.explode(x + 9, 5, z + 3, 5, .45); ex.explode(x - 9, 5, z - 3, 5, .5); }
@@ -186,17 +215,41 @@ for (const s of world.homeStaff || []) staff(s);
 
   /* ---------- Avion et bateau pilotables ---------- */
   const mk = (geo, color, x, y, z, parent, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .45, metalness: .3, ...o })); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  function buildPlane(x, z, ry, color = 0xf2f2f2) {
-    const g = new THREE.Group(), acc = 0x2f4b8f;
-    mk(new THREE.CylinderGeometry(1.15, .8, 11, 14).rotateX(Math.PI / 2), color, 0, 1.9, 0, g);
-    mk(new THREE.ConeGeometry(1.15, 2.2, 14).rotateX(Math.PI / 2), acc, 0, 1.9, 6.5, g);
-    mk(new THREE.BoxGeometry(15, .22, 2.4), color, 0, 1.9, .6, g); mk(new THREE.BoxGeometry(5, .2, 1.5), color, 0, 2, -5, g);
-    mk(new THREE.BoxGeometry(.2, 2.2, 1.7), acc, 0, 3.1, -5, g); mk(new THREE.BoxGeometry(1.6, .9, 1.7), 0x9ed0e6, 0, 2.7, 2, g, { transparent: true, opacity: .6 });
-    const prop = mk(new THREE.BoxGeometry(4.2, .25, .18), 0x222222, 0, 1.9, 7.7, g);
-    for (const s of [-1, 1]) { mk(new THREE.CylinderGeometry(.34, .34, .25, 10).rotateZ(Math.PI / 2), 0x111111, s * 1.6, .45, 1.2, g); mk(new THREE.BoxGeometry(.12, 1.4, .12), 0x444444, s * 1.6, 1.1, 1.2, g); }
-    mk(new THREE.CylinderGeometry(.25, .25, .2, 10).rotateZ(Math.PI / 2), 0x111111, 0, .35, 5.8, g);
+  function buildPlane(x, z, ry, color = 0xf4f5f7, accent = 0x1d4ed8) {
+    const g = new THREE.Group(), props = [], ACC = accent;
+    const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .45, ...o });
+    const add = (geo, m, x0 = 0, y0 = 0, z0 = 0, par = g) => { const me = new THREE.Mesh(geo, m); me.position.set(x0, y0, z0); me.castShadow = true; par.add(me); return me; };
+    const body = std(color), accM = std(ACC), dark = std(0x1c2330, { metalness: .2 }), glassM = std(0x2a4a66, { metalness: .9, roughness: .05 });
+    // Fuselage lisse (révolution), pare-brise, rangée de hublots, bandes de livrée
+    const prof = [[.02, -8.6], [.28, -8.2], [.62, -7], [.98, -5], [1.22, -2.5], [1.32, 0], [1.3, 3], [1.18, 5], [.9, 6.4], [.5, 7.2], [.03, 7.6]].map(([r, y]) => new THREE.Vector2(r, y));
+    add(new THREE.LatheGeometry(prof, 22).rotateX(Math.PI / 2), body, 0, 2.3, 0);
+    add(new THREE.CylinderGeometry(1.335, 1.335, .5, 22).rotateX(Math.PI / 2), accM, 0, 2.3, 4.2); add(new THREE.CylinderGeometry(1.335, 1.335, 6.5, 22, 1, true).rotateX(Math.PI / 2), accM, 0, 2.3, -.5).scale.set(1.003, .26, 1);
+    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(.06, .36, .55), glassM, sd * 1.3, 2.75, -2.6 + i * 1.0);
+    add(new THREE.BoxGeometry(1.7, .75, 1.5), glassM, 0, 3.35, 4.9).rotation.x = -.45;
+    // Ailes effilées avec léger dièdre, volets colorés au bout
+    const wingShape = (c0, c1, span, sweep) => { const sh = new THREE.Shape(); sh.moveTo(0, c0 / 2); sh.lineTo(span, c1 / 2 - sweep); sh.lineTo(span, -c1 / 2 - sweep); sh.lineTo(0, -c0 / 2); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }).rotateX(Math.PI / 2); };
+    for (const sd of [-1, 1]) {
+      const wing = add(wingShape(3.6, 1.5, 9.5, .9), body, 0, 2.05, .2); wing.scale.x = sd; wing.rotation.z = sd * .05;
+      const tip = add(new THREE.BoxGeometry(.3, .3, 1.5), accM, sd * 9.5, 2.55, -.5); tip.rotation.z = sd * .05;
+      add(new THREE.BoxGeometry(.18, 1.1, 1.0), accM, sd * 9.55, 2.9, -.45);
+      // Moteur à hélice : nacelle, entrée d'air, hélice à trois pales
+      const ex = sd * 3.7, eg = new THREE.Group(); eg.position.set(ex, 1.95, 1.2); g.add(eg);
+      add(new THREE.CylinderGeometry(.55, .5, 3.2, 14).rotateX(Math.PI / 2), std(0xd5d9df), 0, 0, 0, eg); add(new THREE.SphereGeometry(.55, 14, 10), accM, 0, 0, 1.6, eg).scale.z = .8;
+      const pr = new THREE.Group(); pr.position.set(0, 0, 2.15); eg.add(pr); props.push(pr);
+      add(new THREE.ConeGeometry(.2, .55, 10).rotateX(Math.PI / 2), accM, 0, 0, -.05, pr);
+      for (let k = 0; k < 3; k++) { const bl = add(new THREE.BoxGeometry(.22, 2.3, .06), dark, 0, 0, 0, pr); bl.rotation.z = k * Math.PI * 2 / 3; bl.position.set(Math.sin(k * 2.09) * 1.0 * -1, Math.cos(k * 2.09) * 1.0, 0); }
+      // Train principal sous la nacelle
+      add(new THREE.CylinderGeometry(.07, .07, 1.2, 8), std(0x888e98), ex, 1.15, 1.2); add(new THREE.CylinderGeometry(.42, .42, .3, 14).rotateZ(Math.PI / 2), dark, ex, .42, 1.2);
+    }
+    // Empennage : dérive colorée, stabilisateurs
+    const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(0, 2.8); fin.lineTo(-1.8, 2.8); fin.lineTo(-2.6, 0); fin.closePath();
+    add(new THREE.ExtrudeGeometry(fin, { depth: .2, bevelEnabled: false }).translate(0, 0, -.1).rotateY(-Math.PI / 2), accM, 0, 2.7, -5.2);
+    for (const sd of [-1, 1]) { const st2 = add(wingShape(2.1, .9, 3.8, .5), body, 0, 3.0, -7.4); st2.scale.x = sd; add(new THREE.BoxGeometry(.2, .5, .9), accM, sd * 3.8, 3.15, -7.6); }
+    // Train avant
+    add(new THREE.CylinderGeometry(.06, .06, 1.4, 8), std(0x888e98), 0, 1.45, 5.2); add(new THREE.CylinderGeometry(.3, .3, .22, 14).rotateZ(Math.PI / 2), dark, 0, .32, 5.2);
+    add(new THREE.BoxGeometry(.5, .08, .5), accM, 0, 2.25, 7.1);
     g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-    return { kind: 'plane', g, prop, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 10 };
+    return { kind: 'plane', g, props, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 12 };
   }
   function buildBoat(x, z, ry, color = 0xf4f4f4) {
     const g = new THREE.Group();
@@ -206,7 +259,7 @@ for (const s of world.homeStaff || []) staff(s);
     g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
     return { kind: 'boat', g, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 26 };
   }
-  const crafts = [buildPlane(880, 250, Math.PI / 2), buildPlane(1060, 298, Math.PI / 2, 0xe8c547), buildBoat(262, 431, 0), buildBoat(300, 436, .2, 0xe0e7ff), buildBoat(-18, 470, Math.PI, 0xfde68a)];
+  const crafts = [buildPlane(880, 250, Math.PI / 2), buildPlane(1060, 298, Math.PI / 2, 0xfff1c2, 0xb91c1c), buildBoat(262, 431, 0), buildBoat(300, 436, .2, 0xe0e7ff), buildBoat(-18, 470, Math.PI, 0xfde68a)];
   world.landmarks?.push({ name: 'Piste d’avion', x: 880, z: 250 });
   const isWater = (x, z) => z > 428 || (world.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r - 4);
   const nearCraft = () => { const p = P(); return !st.craft && !getVehicle() && !ex.flying && crafts.find(c => dist(c, p) < c.r && p.y < 1.5); };
@@ -236,7 +289,7 @@ for (const s of world.homeStaff || []) staff(s);
       if (fly && ctl.brake) c.vy += (14 - c.vy) * Math.min(1, dt * 1.6); else if (ctl.boost && c.alt > 0) c.vy += (-16 - c.vy) * Math.min(1, dt * 1.8); else if (c.alt > .05) c.vy += (fly ? -1.5 : -12 - (30 - c.speed)) * dt * 2;
       if (c.alt <= 0 && c.vy < 0) { if (c.vy < -14 || c.speed > 72 && c.vy < -6) crash = true; c.vy = 0; }
       c.alt = Math.max(0, c.alt + c.vy * dt); if (c.alt <= 0) c.vy = Math.max(0, c.vy);
-      c.g.rotation.set(-clamp(c.vy * .03, -.4, .4), c.hd, clamp(ctl.x * .5 * (c.alt > 1), -.6, .6), 'YXZ'); c.prop.rotation.z += dt * (20 + c.speed);
+      c.g.rotation.set(-clamp(c.vy * .03, -.4, .4), c.hd, clamp(ctl.x * .5 * (c.alt > 1), -.6, .6), 'YXZ'); for (const pr of c.props) pr.rotation.z += dt * (30 + c.speed);
       if (c.alt > 400) c.vy = Math.min(c.vy, 0);
     } else {
       const target = ctl.y * 30; c.speed += (target - c.speed) * Math.min(1, dt * .8);
@@ -322,15 +375,36 @@ mark.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, .3, 8, 30).rotateX(Math.PI 
     }
   }
 
+  /* ---------- Lampadaires, arbres : on les casse en roulant dedans ---------- */
+  let lastSp = 0;
+  function propHits(dt) {
+    const v = getVehicle(); if (!v || G.mode !== 'play') { lastSp = 0; return; }
+    const sp = Math.max(lastSp, Math.abs(v.speed)); lastSp = Math.abs(v.speed);
+    if (sp < 3) return;
+    const sn = Math.sin(v.cap), cs = Math.cos(v.cap), hw = v.spec.w / 2 + .35, hl = v.spec.l / 2 + .35;
+    for (const [kind, i, x, z] of world.propsNear(v.x, v.z, v.spec.l / 2 + 2)) {
+      const dx = x - v.x, dz = z - v.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, P = world.props[kind];
+      if (Math.abs(lx) > hw + P.r || Math.abs(lz) > hl + P.r) continue;
+      const dir = Math.hypot(v.vx || 0, v.vz || 0) > 1 ? [v.vx, v.vz] : [sn * Math.sign(v.speed || 1), cs * Math.sign(v.speed || 1)];
+      const tree = kind !== 'poles';
+      world.breakProp(kind, i, dir[0], dir[1], Math.min(2, sp / 14));
+      particles.emit(x, tree ? 2.5 : 3, z, tree ? 0x3c7d34 : 0xffd166, tree ? 14 : 10, 7, .4, 1.2); sound.thud(); G.shake = Math.max(G.shake, tree ? .6 : .35);
+      const k = tree ? .45 : .72; v.speed *= k; if (v.vx !== undefined) { v.vx *= k; v.vz *= k; }
+      v.damage(sp * (tree ? 1.1 : .5));
+      if (tree && sp > 22 && !st.dying) { toast('💥 Choc mortel contre un arbre !'); v.speed = 0; if (v.vx !== undefined) v.vx = v.vz = 0; G.shake = 1.2; crime.damagePlayer(999); }
+      else toast(tree ? '🌳 Arbre déraciné !' : '💡 Lampadaire arraché !');
+      break;
+    }
+  }
+
   /* ---------- Mise à jour générale ---------- */
   st.update = (dt, ctl) => {
     punchCool -= dt; st.idle += dt;
-    if (ctl.pressed.has('punch')) punch();
+    if (ctl.pressed.has('punch') && !st.dying && !st.waking) punch();
     if (!drag && (getVehicle() || st.craft) && st.idle > 2.2) { const k = Math.min(1, dt * 2); st.yaw -= st.yaw * k; st.pitch -= st.pitch * k; }
     mark.visible && (mark.rotation.y += dt, mark.visible = !!st.job);
     for (const c of st.parked) { if (c.knock || c.vx || c.vz) { if (c.tumble(dt, world)) { c.sync(dt); continue; } c.vx = c.vz = 0; } c.group.visible = dist(c, getVehicle() || P()) < 180; }
-    updateJob(dt);
-    for (const c of crafts) if (c !== st.craft && c.kind === 'plane') c.prop.rotation.z += 0;
+    updateJob(dt); propHits(dt); world.updateDebris(dt);
   };
   // Pose des bras du joueur pendant un coup de poing (après l'animation de marche)
   st.post = dt => {
@@ -339,10 +413,11 @@ mark.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, .3, 8, 30).rotateX(Math.PI 
     sh.rotation.x = -1.65 * k; sh.rotation.z = 0; el.rotation.x = -.2 * k;
   };
   st.reset = () => {
-    if (st.job) endJob(''); st.craft = null; st.yaw = st.pitch = 0; st.zoom = 1;
+    if (st.job) endJob(''); st.craft = null; st.yaw = st.pitch = 0; st.zoom = 1; st.dying = st.waking = null; { const r = P().rig; r.rotation.x = 0; r.position.y = 0; }
     for (const c of crafts) { c.g.position.set(c.home.x, 0, c.home.z); c.g.rotation.set(0, c.home.hd, 0); Object.assign(c, { x: c.home.x, z: c.home.z, hd: c.home.hd, speed: 0, alt: 0, vy: 0 }); c.g.visible = true; }
+    for (const d of world.debris) d.t = 101; world.updateDebris(0);
     for (const w of [...walkers]) if (w.isDriver) w.release(w);
-    for (const c of traffic) c.frozen = false; st.drivers = 0; const f = $('fade'); if (f) f.style.opacity = 0;
+    for (const c of traffic) c.frozen = false; st.drivers = 0; setFade('#000', 0, '', .01);
   };
   return st;
 }

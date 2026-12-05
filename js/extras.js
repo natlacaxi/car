@@ -17,17 +17,7 @@ export function buildCountry(w, { mat, rnd, node }) {
   }
   const free = (x, z) => !(Math.abs(x) < 440 && Math.abs(z) < 440) && !(Math.abs(x) < 440 && z > 0) && Math.abs(x) < N - 20 && Math.abs(z) < N - 20;
   const road = (x, z, a, len) => { (w.countryRoads ||= []).push([x - Math.sin(a) * len / 2, z - Math.cos(a) * len / 2, x + Math.sin(a) * len / 2, z + Math.cos(a) * len / 2, 11]); w.put(asphalt, new THREE.BoxGeometry(11, .05, len + 1), x, .04, z, a); w.put(line, new THREE.BoxGeometry(.3, .06, len * .5), x, .05, z, a); };
-  const spots = [];
-  for (let r = 0; r < 110; r++) {                                   // routes qui partent de la ville ou d'ailleurs
-    let a = rnd() * 6.28, d = r < 20 ? 330 : 500 + rnd() * 900, x = Math.sin(a) * d, z = Math.cos(a) * d;
-    a += (rnd() - .5) * 2;
-    for (let s = 0; s < 26; s++) {
-      a += (rnd() - .5) * .7; const nx = x + Math.sin(a) * 60, nz = z + Math.cos(a) * 60;
-      if (Math.abs(nx) > N - 30 || Math.abs(nz) > N - 30) break;
-      if (free((x + nx) / 2, (z + nz) / 2)) { road((x + nx) / 2, (z + nz) / 2, a, 60); if (s % 5 === 2) spots.push([x, z, a]); }
-      x = nx; z = nz;
-    }
-  }
+  const spots = [];   // (les routes aléatoires ont été supprimées : le réseau routier est tracé proprement dans country.js)
   const walls = [mat(0xe8dcc4), mat(0xd9a77f), mat(0xc9d3dd), mat(0xe6c7a1)], roofs = [mat(0xa4452f), mat(0x7a3b2c), mat(0x555b66)];
   const house = (x, z, a) => {
     const sx = 7 + rnd() * 5, sz = 6 + rnd() * 4, h = 4 + rnd() * 3, m = walls[Math.floor(rnd() * 4)];
@@ -35,11 +25,6 @@ export function buildCountry(w, { mat, rnd, node }) {
     w.put(roofs[Math.floor(rnd() * 3)], new THREE.ConeGeometry(Math.max(sx, sz) * .78, 2.6, 4), x, h + 1.3, z, a + Math.PI / 4, true);
     const c = Math.max(sx, sz) / 2 + .5; w.addSolid(x - c, x + c, z - c, z + c, h);
   };
-  spots.forEach(([x, z, a], i) => {                                // villages le long des routes
-    if (i % 2 || !free(x, z)) return;
-    for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, t = (k >> 1) * 16 - 24;
-      house(x + Math.cos(a) * s * 15 + Math.sin(a) * t, z - Math.sin(a) * s * 15 + Math.cos(a) * t, a); }
-  });
   const trunk = mat(0x6b4a2f), leaf = [mat(0x2f6b2a, { flatShading: true }), mat(0x3c7d34, { flatShading: true }), mat(0x4f8a3a, { flatShading: true })];
   for (let i = 0; i < (LOW ? 200 : 450); i++) {                    // forêts
     const x = (rnd() - .5) * 3200, z = (rnd() - .5) * 3200, s = .9 + rnd() * .9;
@@ -62,7 +47,13 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
   const doorM = Mt(0x6b4a2f), glassDoor = Mt(0x9ed0e6, { transparent: true, opacity: .4, roughness: .1, metalness: .4 }), stoneM = Mt(0xb9b4a8), dark = Mt(0x2b2e35), white = Mt(0xf2f2f2), wood = Mt(0x7a5232);
   const bedM = Mt(0x3f5f7a), sofa = Mt(0x7a3f3f), rug = Mt(0xa4503f), green = Mt(0x3c7d34), screen = new THREE.MeshBasicMaterial({ color: 0x3a6fd8 }), lightM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
   const frameM = Mt(0x3b2a1a), artM = [Mt(0xd9534f), Mt(0x4a90d9), Mt(0xe6b800)];
-  const floors = { chambre: Mt(0xb59a7a), salon: Mt(0x8a6a45), cuisine: Mt(0xd8d2c4), bain: Mt(0x9fc3d6), bureau: Mt(0x6b6f78) };
+  // Sols texturés : parquet (chambres, salon, bureau) et carrelage (cuisine, salle de bain) ; mur d'accent coloré par pièce
+  const cTex = (rx, ry, draw) => { const c = document.createElement('canvas'); c.width = c.height = 256; draw(c.getContext('2d'), 256); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const parquet = (base, rx, ry) => cTex(rx, ry, (g, S) => { for (let r = 0; r < 8; r++) for (let k = 0; k < 4; k++) { const sh = (Math.sin(r * 12.9 + k * 7.1) * .5 + .5) * 26 - 13; g.fillStyle = `rgb(${base[0] + sh},${base[1] + sh * .8},${base[2] + sh * .6})`; g.fillRect(((k + (r % 2) * .5) * S / 4) % S, r * S / 8, S / 4 - 1.5, S / 8 - 1.5); g.fillRect(((k + (r % 2) * .5) * S / 4) % S - S, r * S / 8, S / 4 - 1.5, S / 8 - 1.5); } });
+  const carrel = (a, b, rx, ry) => cTex(rx, ry, (g, S) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? a : b; g.fillRect(x * S / 4 + 1, y * S / 4 + 1, S / 4 - 2, S / 4 - 2); } });
+  const fl = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: .55, ...o });
+  const floors = { chambre: fl(parquet([190, 150, 105], 5, 4)), salon: fl(parquet([140, 100, 62], 6, 4.5)), cuisine: fl(carrel('#e7e2d6', '#c9c2b2', 5, 4.5), { roughness: .3 }), bain: fl(carrel('#bcd7e6', '#8fb7cf', 4, 4.5), { roughness: .25 }), bureau: fl(parquet([105, 112, 124], 5, 4.5)) };
+  const accentWall = { chambre: Mt(0x7b9bbf), salon: Mt(0xc7765a), cuisine: Mt(0xe3c76d), bain: Mt(0x7fb6a8), bureau: Mt(0x6c7f6a) };
   const add = (g, m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const solid = (t, x0, x1, z0, z1, h = 30) => { world.addSolid(t.x + x0, t.x + x1, t.z + z0, t.z + z1, h); t.solids.push(world.solids.get(world.key(t.x + (x0 + x1) / 2, t.z + (z0 + z1) / 2)).at(-1)); };
 
@@ -94,6 +85,8 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
       b(floors[type], hw * 2 - .3, .06, hd * 2 - .3, 0, 0, 0); b(lightM, 2, .08, 2, 0, 5.9, 0);
       // Détails communs : plinthes, tableau, plafonnier encadré
       for (const sg of [-1, 1]) { b(wood, hw * 2 - .5, .22, .08, 0, .12, sg * (hd - .2)); b(wood, .08, .22, hd * 2 - .5, sg * (hw - .2), .12, 0); }
+      b(accentWall[type], hw * 2 - .4, 4.6, .05, 0, 2.3, -hd + .27);   // mur d'accent
+      for (const sg of [-1, 1]) b(Mt(0xf6f1e6), .4, 5.6, .5, sg * (hw - .3), 2.8, -hd + .3);   // piliers clairs
       b(frameM, 1.5, 1, .06, 0, 3.4, -hd + .32); b(artM[(Math.abs(Math.round(cx + cz)) % 3)], 1.3, .8, .07, 0, 3.4, -hd + .33); b(frameM, 2.6, .12, 2.6, 0, 5.95, 0);
       if (type === 'salon') { b(wood, .5, 2.4, 2.6, hw - .5, 1.2, 0); for (let k = 0; k < 6; k++) b(artM[k % 3], .12, .5, .4, hw - .8, .9 + (k % 3) * .7, -.9 + Math.floor(k / 3) * 1.8); b(dark, .1, 1.7, .1, -hw + .8, .85, hd - .8); b(lightM, .55, .4, .55, -hw + .8, 1.8, hd - .8); }
       if (type === 'cuisine') { b(wood, 1.7, .8, 1.7, -hw + 2.2, .4, hd - 2); for (const [ex2, ez] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b(wood, .5, .5, .5, -hw + 2.2 + ex2 * 1.3, .25, hd - 2 + ez * 1.3); b(metal, 1.4, .6, .8, 0, 3.2, -hd + .7); b(white, hw * 2 - 1.8, 1, .6, 0, 2.8, -hd + .5); }

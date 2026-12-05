@@ -214,18 +214,26 @@ export function buildCountry2(w, { mat, rnd }) {
   B(cream, 18, 5, 8, -120, 2.5, -538, 0, true); so(-120, -538, 9, 5); out.landmarks.push({ name: 'Gare Talco', x: -120, z: -526 });
 
   // ---------- Routes partout : liaisons ville ↔ villes ↔ autoroutes ↔ montagne ----------
+  // Réseau propre : chaque liaison part tout droit, tourne une seule fois avec un virage arrondi, puis arrive à destination
+  const seg = (prev, q, wd) => {
+    const len = Math.hypot(q[0] - prev[0], q[1] - prev[1]); if (len < .3) return;
+    const a = Math.atan2(q[0] - prev[0], q[1] - prev[1]), mx = (prev[0] + q[0]) / 2, mz = (prev[1] + q[1]) / 2;
+    B(asphalt, wd, .05, len + 1.2, mx, .04, mz, a); w.put(asphalt, new THREE.CylinderGeometry(wd / 2, wd / 2, .05, 20), q[0], .04, q[1]);
+    const ux = Math.sin(a), uz = Math.cos(a), nx = Math.cos(a), nz = -Math.sin(a);
+    for (let d = 3; d < len - 3; d += 9) B(yellow, .22, .03, 4, prev[0] + ux * d, .085, prev[1] + uz * d, a);
+    for (const e of [-1, 1]) B(white, .16, .03, Math.max(.1, len - 1), mx + nx * e * (wd / 2 - .55), .085, mz + nz * e * (wd / 2 - .55), a);
+    roads.push([prev[0], prev[1], q[0], q[1], wd]);
+  };
   const link = (x0, z0, x1, z1, wd = 11) => {
-    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 55)), ph = rr(0, 6), amp = Math.min(60, L * .08), px = -(z1 - z0) / L, pz = (x1 - x0) / L; let prev = [x0, z0];
-    for (let i = 1; i <= n; i++) {
-      const t = i / n, o = i === n ? 0 : amp * Math.sin(t * 9 + ph) * Math.sin(t * PI), q = [x0 + (x1 - x0) * t + px * o, z0 + (z1 - z0) * t + pz * o];
-      const len = Math.hypot(q[0] - prev[0], q[1] - prev[1]), a = Math.atan2(q[0] - prev[0], q[1] - prev[1]), mx = (prev[0] + q[0]) / 2, mz = (prev[1] + q[1]) / 2;
-      B(asphalt, wd, .05, len + 1.2, mx, .04, mz, a); w.put(asphalt, new THREE.CylinderGeometry(wd / 2, wd / 2, .05, 20), q[0], .04, q[1]);
-      // Marquage retracé : axe jaune en tirets, bords blancs continus, posés au-dessus du bitume (pas de scintillement)
-      const ux = Math.sin(a), uz = Math.cos(a), nx = Math.cos(a), nz = -Math.sin(a);
-      for (let d = 3; d < len - 3; d += 9) B(yellow, .22, .03, 4, prev[0] + ux * d, .085, prev[1] + uz * d, a);
-      for (const e of [-1, 1]) B(white, .16, .03, Math.max(.1, len - 1), mx + nx * e * (wd / 2 - .55), .085, mz + nz * e * (wd / 2 - .55), a);
-      roads.push([prev[0], prev[1], q[0], q[1], wd]); prev = q;
+    const horiz = Math.abs(x1 - x0) >= Math.abs(z1 - z0), c = horiz ? [x1, z0] : [x0, z1];
+    const d1 = Math.hypot(c[0] - x0, c[1] - z0), d2 = Math.hypot(x1 - c[0], z1 - c[1]), r = Math.min(70, d1 * .45, d2 * .45);
+    const pts = [[x0, z0]];
+    if (r < 6) pts.push(c); else {
+      const u = [(c[0] - x0) / d1, (c[1] - z0) / d1], v = [(x1 - c[0]) / d2, (z1 - c[1]) / d2], A = [c[0] - u[0] * r, c[1] - u[1] * r], Bp = [c[0] + v[0] * r, c[1] + v[1] * r];
+      for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push([(1 - t) * (1 - t) * A[0] + 2 * (1 - t) * t * c[0] + t * t * Bp[0], (1 - t) * (1 - t) * A[1] + 2 * (1 - t) * t * c[1] + t * t * Bp[1]]); }
     }
+    pts.push([x1, z1]);
+    for (let i = 1; i < pts.length; i++) seg(pts[i - 1], pts[i], wd);
   };
   const clampK = v => Math.max(-4, Math.min(4, Math.round(v / 64))) * 64;
   for (const [x, z] of TOWNS) {
@@ -235,6 +243,26 @@ export function buildCountry2(w, { mat, rnd }) {
   }
   link(0, -334, 0, -714); link(334, 0, 740, 0);
   for (const a of [-3, -1, 2, 4]) link(334, a * 64, 334 + 120, a * 64 + 160 * (a % 2 ? 1 : -1), 9);
+
+  // ---------- Hameaux le long des routes principales ----------
+  {
+    const walls2 = [mat(0xe8dcc4), mat(0xd9a77f), mat(0xc9d3dd), mat(0xe6c7a1)], roofs2 = [mat(0xa4452f), mat(0x7a3b2c), mat(0x555b66)], M = w.mountain;
+    const okSpot = (x, z) => !(Math.abs(x) < 450 && Math.abs(z) < 450) && Math.abs(x) < 1540 && Math.abs(z) < 1540 && !(w.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r + 25)
+      && !(M && Math.hypot(x - M.x, z - M.z) < M.R * 1.08) && !TOWNS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 170) && Math.abs(Math.abs(x) - 780) > 30 && Math.abs(z + 700) > 30;
+    let used = 0;
+    for (const [x0, z0, x1, z1, wd] of [...roads]) {
+      if (wd < 9 || wd > 11 || used > 60) continue; const len = Math.hypot(x1 - x0, z1 - z0); if (len < 40 || rnd() > .16) continue;
+      const a = Math.atan2(x1 - x0, z1 - z0), x = (x0 + x1) / 2, z = (z0 + z1) / 2; if (!okSpot(x, z)) continue; used++;
+      for (let k = 0; k < 6; k++) {
+        const sd = k % 2 ? 1 : -1, t = (k >> 1) * 16 - 16, hx = x + Math.cos(a) * sd * 16 + Math.sin(a) * t, hz = z - Math.sin(a) * sd * 16 + Math.cos(a) * t;
+        if (!okSpot(hx, hz)) continue;
+        const sx = 7 + rnd() * 5, sz = 6 + rnd() * 4, h = 4 + rnd() * 3;
+        w.put(walls2[Math.floor(rnd() * 4)], new THREE.BoxGeometry(sx, h, sz), hx, h / 2, hz, a, true);
+        w.put(roofs2[Math.floor(rnd() * 3)], new THREE.ConeGeometry(Math.max(sx, sz) * .78, 2.6, 4), hx, h + 1.3, hz, a + Math.PI / 4, true);
+        const c = Math.max(sx, sz) / 2 + .5; w.addSolid(hx - c, hx + c, hz - c, hz + c, h);
+      }
+    }
+  }
 
   // ---------- Bord de mer : palmiers et parasols ----------
   const leafM = mat(0x2f8f3a, { flatShading: true }), palmT = mat(0x8b6b45);

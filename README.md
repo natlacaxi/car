@@ -80,3 +80,10 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - **Carte** (corrigée) : boutons ✕ (fermer), ＋ / － (zoom), ◎ (me recentrer), 🚫 (effacer la destination) ; Échap ferme aussi. Un toucher bref choisit une destination sans fermer la carte.
 - **Routes de campagne retracées** : jonctions arrondies, axe jaune en tirets, bords blancs.
 - **Stabilité** : une erreur isolée ne gèle plus le jeu (la boucle continue et se met en pause après des erreurs répétées).
+
+### Compléments (suite)
+- **Radio** : trois titres (`music-flowers`, `music-lunch`, `music-rhymo`, hébergés sur natlacaxi.github.io/car/) qui défilent automatiquement dans cet ordre. Le bouton radio (ou N) passe au titre suivant, puis coupe la radio.
+- **Mobilier urbain** : lampadaires et poteaux s'arrachent, arbres et palmiers se déracinent quand on roule dedans (ils sont remplacés après un moment). Au-delà d'environ 80 km/h, un arbre est mortel.
+- **Mort** : chute au ralenti, écran qui rougit puis noir ; réveil allongé dans un lit de l'hôpital, puis le personnage se lève.
+- **Routes** : réseau de campagne refait (routes droites avec virages arrondis au lieu d'un fouillis de routes aléatoires). Hameaux placés le long des routes.
+- **Avion** repensé (fuselage lisse, ailes, moteurs à hélices, train d'atterrissage). **Appartements** : parquet, carrelage, murs d'accent colorés.

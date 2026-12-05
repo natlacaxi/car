@@ -268,6 +268,7 @@ function blowCar(dmg = 45) {
   crime.damagePlayer(999);   // l'explosion est fatale : réveil à l'hôpital
 }
 function die() {
+  if (v15.locked) return;
   if (G.level !== null) return finish(false, 'Tu es à terre.');
   if (G.level === null) return v15.knockout();
   const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose();
@@ -276,31 +277,35 @@ function die() {
 }
 
 /* ---------- Joueur ---------- */
-const TRACK = 'YTDown.com_YouTube_Media_5dPwBWvmcbQ_Justice-Flower-In-A-Hurricane-ft-Tame-Impala-SZA-King-Gizzard-the-Lizard-Wizard_010_256k.m4a';
-// Essaie dans l'ordre : racine du site, puis https://natlacaxi.github.io/car/, avec le nom tel quel puis avec des espaces (encodés en %20)
-const trackUrls = [];
-for (const base of ['', 'https://natlacaxi.github.io/car/']) for (const name of [TRACK, TRACK.replaceAll('_', ' ')]) trackUrls.push(base + encodeURIComponent(name));
-const carTrack = new Audio(); carTrack.loop = true; carTrack.preload = 'auto';
-let trackOff = false, trackI = -1, trackOK = false, trackStarting = false;
-function loadTrack() {
-  if (++trackI >= trackUrls.length) return toast('🎵 Musique introuvable : mets le fichier .m4a à la racine du dépôt');
-  carTrack.src = trackUrls[trackI]; carTrack.load();
+// Radio : trois titres qui défilent automatiquement dans l'ordre ; le bouton radio passe au titre suivant (puis coupe)
+const PLAYLIST = [['Flowers', 'https://natlacaxi.github.io/car/music-flowers.m4a'], ['Lunch', 'https://natlacaxi.github.io/car/music-lunch.m4a'], ['Rhymo', 'https://natlacaxi.github.io/car/music-rhymo.m4a']];
+const carTrack = new Audio(); carTrack.preload = 'auto';
+let trackOff = false, trackI = 0, trackOK = false, trackStarting = false, trackFails = 0;
+function setTrack(i, say = true) {
+  trackI = (i + PLAYLIST.length) % PLAYLIST.length; trackOK = false; carTrack.src = PLAYLIST[trackI][1]; carTrack.load();
+  if (say) toast(`📻 ${trackI + 1}/${PLAYLIST.length} · ${PLAYLIST[trackI][0]}`);
 }
-carTrack.addEventListener('error', () => { if (!trackOK) loadTrack(); });
-carTrack.addEventListener('canplay', () => { trackOK = true; });
-loadTrack();
+function nextRadio() {
+  if (trackOff) { trackOff = false; setTrack(0); }
+  else if (trackI === PLAYLIST.length - 1) { trackOff = true; toast('📻 Radio coupée'); }
+  else setTrack(trackI + 1);
+}
+carTrack.addEventListener('ended', () => setTrack(trackI + 1));                    // défilement automatique
+carTrack.addEventListener('error', () => { if (++trackFails >= PLAYLIST.length * 2) { trackFails = 0; toast('🎵 Musiques introuvables (vérifie ta connexion)'); } else setTimeout(() => setTrack(trackI + 1, false), 800); });
+carTrack.addEventListener('canplay', () => { trackOK = true; trackFails = 0; });
+setTrack(0, false);
 // Déblocage de la lecture (iPhone / Chrome) au premier geste du joueur
 const unlockTrack = () => { carTrack.volume = 0; carTrack.play().then(() => { carTrack.pause(); carTrack.currentTime = 0; }).catch(() => {}); removeEventListener('pointerdown', unlockTrack); removeEventListener('keydown', unlockTrack); };
 addEventListener('pointerdown', unlockTrack); addEventListener('keydown', unlockTrack);
 function syncTrack() {
-  const want = !!vehicle && G.mode === 'play' && !trackOff && trackI < trackUrls.length;
+  const want = !!vehicle && G.mode === 'play' && !trackOff;
   carTrack.volume = Math.min(1, save.music ?? .5);
   const mv = vehicle && !trackOff && trackOK ? 0 : save.music; if (sound.vol.music !== mv) { sound.vol.music = mv; sound.setVolumes?.(); }
   if (want && carTrack.paused && !trackStarting) { trackStarting = true; carTrack.play().catch(() => {}).finally(() => { trackStarting = false; }); }
   else if (!want && !carTrack.paused) carTrack.pause();
 }
 function toggleVehicle() {
-  if (v15.use()) return;
+  if (v15.locked || v15.use()) return;
   if (!vehicle && ex.use()) return sound.door();
   if (vehicle) {
     if (Math.abs(vehicle.speed) > 6 || vehicle.y > .1) return toast('Ralentis pour descendre');
@@ -330,6 +335,7 @@ function toggleVehicle() {
   sound.door(); G.snapCam = false;
 }
 function walk(dt, ctl) {
+  if (v15.locked) return v15.lifeTick(dt);
   if (v15.craft) return v15.fly(dt, ctl);
   if (ex.flying) return ex.fly(dt, ctl);
   // Déplacement relatif à la caméra : une flèche fait avancer dans son sens, sans avoir à tourner d'abord
@@ -787,7 +793,7 @@ function step(dt) {
   if (p.has('bomb')) ex.bomb(vehicle || player);
   if (p.has('cam')) G.cam = (G.cam + 1) % COUNT_CAMS;
   if (p.has('map')) openBigMap(!G.bigMap);
-  if (p.has('radio')) { trackOff = !trackOff; toast(trackOff ? '🎵 Musique coupée' : '🎵 Musique activée'); }
+  if (p.has('radio')) nextRadio();
   if (p.has('horn')) { sound.horn(); for (const w of walkers) if (dist(w, vehicle || player) < 9) w.update(0, { x: (vehicle || player).x, z: (vehicle || player).z, speed: 10 }); }
   if (p.has('reset') && vehicle) {
     const i = Math.max(-HALF, Math.min(HALF, Math.round(vehicle.x / CELL)));
