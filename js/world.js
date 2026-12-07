@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
+import { applyPBR, applyFacadePBR, loadFoliage } from './pbr.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
 import { buildCivic, buildGarage, buildHouses } from './civic.js';
@@ -60,8 +61,10 @@ function facade(style, color) {
     });
   });
   const glow = canvasTexture(512, (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); windows(g, (x, y, c) => { if (c) { g.fillStyle = c; shape(g, x, y); } }); });
-  return new THREE.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0,
+  const material = new THREE.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0,
     roughness: style === 'verre' ? .12 : .75, metalness: style === 'verre' ? .75 : .05, envMapIntensity: style === 'verre' ? 1.3 : .5 });
+  applyFacadePBR(material, style).catch(() => {});     // relief, joints de briques, fenêtres en retrait, verre brillant
+  return material;
 }
 
 export class World {
@@ -192,10 +195,12 @@ export class World {
     const size = HALF * CELL * 2 + ROAD + 20;
     const asphalt = canvasTexture(256, (g, s) => grain(g, s, '#393c43', .09, 5000), size / 20);
     this.roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: .85, metalness: .05 });
+    applyPBR(this.roadMat, 'asphalt', { repeat: size / 16, normal: 1.1, rough: 1 }).catch(() => {});
     const road = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this.roadMat);
     road.receiveShadow = true; this.scene.add(road);
     const sandMap = canvasTexture(256, (g, s) => grain(g, s, '#dcc794', .15, 5000), 60);
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(size + 90, size + 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: sandMap }));
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(size + 90, size + 90).rotateX(-Math.PI / 2), (this.sandMat = new THREE.MeshStandardMaterial({ map: sandMap })));
+    applyPBR(this.sandMat, 'sand', { repeat: 60, normal: .8 }).catch(() => {});
     sand.position.y = -.08;
     this.sea = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f6f9e, roughness: .08, metalness: .65 }));
     this.sea.position.y = -.6; this.scene.add(this.sea);
@@ -222,6 +227,9 @@ export class World {
     }, 8);
     const sidewalk = new THREE.MeshStandardMaterial({ map: paving, roughness: .9 });
     const grass = new THREE.MeshStandardMaterial({ map: canvasTexture(256, (g, s) => grain(g, s, '#4c8f3f', .25, 8000), 5), roughness: 1 });
+    this.groundMats = { sidewalk, grass };
+    applyPBR(sidewalk, 'paving', { normal: 1 }).catch(() => {});
+    applyPBR(grass, 'grass', { normal: .9 }).catch(() => {});
     const curb = mat(0xc9c6bf);
 
     const facades = [
@@ -368,6 +376,44 @@ export class World {
     const balls = [[0, 0, 0, 1.9], [1.3, -.4, .4, 1.3], [-1.2, -.2, -.5, 1.4], [.2, 1.2, -.3, 1.3], [-.3, -.3, 1.2, 1.2]]
       .map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, LOW ? 0 : 1).translate(x, y + 5.2, z));
     const mCrown = instance(mergeGeometries(balls), mat(0x3c7d34, { flatShading: true, roughness: 1 }), crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
+    // Feuillage détaillé : amas de feuilles (cartes à découpe alpha, normales courbées en sphère) + léger balancement au vent
+    loadFoliage().then(({ map, normalMap }) => {
+      if (!map) return;
+      let sd = 77; const r01 = () => (sd = (sd * 1664525 + 1013904223) % 4294967296) / 4294967296;
+      const parts = [], per = LOW ? 5 : 13, dummy = new THREE.Object3D();
+      for (const [bx, by, bz, br] of [[0, 0, 0, 1.9], [1.3, -.4, .4, 1.3], [-1.2, -.2, -.5, 1.4], [.2, 1.2, -.3, 1.3], [-.3, -.3, 1.2, 1.2]]) {
+        const c = new THREE.Vector3(bx, by + 5.2, bz);
+        for (let k = 0; k < per; k++) {
+          const dir = new THREE.Vector3(r01() * 2 - 1, r01() * 1.6 - .55, r01() * 2 - 1).normalize();
+          const g = new THREE.PlaneGeometry(br * 2.3, br * 2.3);
+          dummy.position.copy(c).addScaledVector(dir, br * .8); dummy.lookAt(dummy.position.clone().add(dir)); dummy.rotateZ(r01() * 6.28); dummy.updateMatrix();
+          g.applyMatrix4(dummy.matrix);
+          const pos = g.attributes.position, nrm = g.attributes.normal, v = new THREE.Vector3();
+          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(c).add(new THREE.Vector3(0, -.6, 0)).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
+          parts.push(g);
+        }
+      }
+      const leafMat = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.5, .5), alphaTest: .42, side: THREE.DoubleSide, roughness: .86, color: 0xf2fff0, alphaToCoverage: !LOW });
+      const uTime = { value: 0 };
+      leafMat.onBeforeCompile = sh => {
+        sh.uniforms.uTime = uTime;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 ip = vec3(instanceMatrix[3]);
+          #else
+            vec3 ip = vec3(0.);
+          #endif
+          float up = max(position.y - 3., 0.);
+          transformed.x += (sin(uTime * 1.5 + ip.x * .37 + ip.z * .23) * .05 + sin(uTime * 4.3 + position.x * 3. + position.z * 2.7) * .018) * up;
+          transformed.z += sin(uTime * 1.2 + ip.z * .31 + ip.x * .19) * .035 * up;`);
+      };
+      const leaves = new THREE.InstancedMesh(mergeGeometries(parts), leafMat, crowns.length), o = new THREE.Object3D();
+      crowns.forEach(([x, z, sc, ry], i) => { o.position.set(x, 0, z); o.scale.set(sc, sc, sc); o.rotation.set(0, ry, 0); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix); });
+      leaves.castShadow = true; leaves.receiveShadow = true; leaves.frustumCulled = false; this.scene.add(leaves);
+      mCrown.material = new THREE.MeshStandardMaterial({ color: 0x2c5a28, roughness: 1 });   // coeur sombre du feuillage
+      this.props.trees?.meshes.push(leaves);
+      this.tickers.push(dt => { uTime.value += dt; });
+    }).catch(() => {});
     const trunk = [], fronds = [];
     for (let i = 0; i < 7; i++) trunk.push(new THREE.CylinderGeometry(.2 + (6 - i) * .025, .24 + (6 - i) * .025, 1.15, 8).translate(Math.pow(i / 7, 2) * .9, i * 1.1 + .55, 0));
     for (let i = 0; i < 9; i++) {

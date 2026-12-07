@@ -1,11 +1,11 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v18';
+const VERSION = 'talco-city-v19';
 // Les musiques sont téléchargées avec le jeu (cache séparé qui survit aux mises à jour) : le jeu et la radio marchent hors ligne
 const MUSIC_CACHE = 'talco-music';
 const MUSIC = ['flowers', 'lunch', 'rhyno'].map(n => `https://natlacaxi.github.io/car/music-${n}.m4a`);
 const isMusic = url => MUSIC.includes(url.split('?')[0]);
 const FILES = ['./', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/audio.js', './js/input.js', './js/missions.js', './js/extras.js', './js/venues.js', './js/country.js', './favicon.png', './favicon-512.png', './logo.png', './apple-touch-icon.png', './favicon-maskable-512.png', './js/route.js', './js/civic.js', './js/v15.js', './js/version.js', './js/diag.js', './js/airport.js', './js/craft2.js',
+  './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/pbr.js', './js/audio.js', './js/input.js', './js/missions.js', './js/extras.js', './js/venues.js', './js/country.js', './favicon.png', './favicon-512.png', './logo.png', './apple-touch-icon.png', './favicon-maskable-512.png', './js/route.js', './js/civic.js', './js/v15.js', './js/version.js', './js/diag.js', './js/airport.js', './js/craft2.js',
   './vendor/three.module.js',
   ...['postprocessing/Pass', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/ShaderPass', 'postprocessing/MaskPass', 'postprocessing/UnrealBloomPass', 'postprocessing/OutputPass',
     'shaders/CopyShader', 'shaders/LuminosityHighPassShader', 'shaders/OutputShader', 'utils/BufferGeometryUtils'].map(f => `./vendor/addons/${f}.js`),

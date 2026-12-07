@@ -1,5 +1,6 @@
 // Quartiers autour de la ville : route de ceinture, forêt, plage, fête foraine, stade, port, phare, tour
 import * as THREE from '../vendor/three.module.js';
+import { applyWater } from './pbr.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 
@@ -37,8 +38,9 @@ export function buildDistricts(w, H) {
     img.data.set([(nx / l * .5 + .5) * 255, (ny / l * .5 + .5) * 255, (1 / l * .5 + .5) * 255, 255], i);
   }
   ng.putImageData(img, 0, 0);
-  const seaTex = new THREE.CanvasTexture(nc); seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(170, 170);
+  let seaTex = new THREE.CanvasTexture(nc); seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(170, 170);
   w.sea.material.normalMap = seaTex; w.sea.material.normalScale.set(.5, .5); w.sea.material.needsUpdate = true;
+  applyWater(w.sea.material, 170).then(t => { if (t) seaTex = t; }).catch(() => {});   // normales d'eau 1k (fichier)
 
   /* ---------- Route de ceinture et avenues de liaison ---------- */
   const asphalt = mat(0x393c43, { roughness: .85 }), yellow = mat(0xf2c53d), W = 14;

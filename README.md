@@ -1,5 +1,14 @@
 # Grand Talco Auto VI
 
+## Version 19 — rendu HD (PBR)
+- **Textures en fichiers** (`assets/textures`) : albédo + normales + ORM (occlusion / rugosité / métal) pour l'asphalte, les trottoirs, l'herbe, le sable, les 3 styles de façades (briques en relief, fenêtres en retrait, verre brillant) et l'eau animée. 2k sur ordinateur, 1k sur tablette, 512 sur téléphone (choix automatique, `js/pbr.js`).
+- Le jeu démarre tout de suite avec les anciennes textures, puis chaque matière s'améliore dès que ses images sont chargées : aucun écran bloqué, aucun chemin cassé.
+- **Feuillage** : amas de feuilles à découpe alpha (ombres incluses) avec léger balancement au vent, à la place des boules lisses.
+- **Tablettes** : nouveau mode « équilibré » (`TABLET` dans `js/quality.js`) avec ombres, anti-crénelage et post-traitement ; il redescend tout seul si l'appareil est lent.
+- **Ordinateur** : ombres du soleil en 4096, anisotropie jusqu'à 16x.
+- Les textures sont régénérables : `python3 tools/bake_textures.py` (numpy, scipy, pillow, opencv-python).
+
+
 Jeu 3D en ville ouverte, installable (PWA), jouable hors ligne.
 
 ## Mise en ligne sur GitHub Pages

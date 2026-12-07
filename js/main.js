@@ -12,7 +12,8 @@ import { Sound } from './audio.js';
 import { LEVELS, HEROES } from './missions.js';
 import { initInput, readInput, release, settings } from './input.js';
 import { Stunts } from './stunts.js';
-import { LOW, choice, setQuality } from './quality.js';
+import { LOW, TABLET, choice, setQuality } from './quality.js';
+import { setAnisotropy } from './pbr.js';
 import { createExtras } from './extras.js';
 import { planRoute, routeLength } from './route.js';
 import { createV15 } from './v15.js';
@@ -35,6 +36,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, .5, 1800);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+setAnisotropy(Math.min(16, renderer.capabilities.getMaxAnisotropy()));
 // Reflets réalistes (peinture des voitures, vitres) : environnement ciel + sol généré, très léger
 try {
   const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
@@ -64,7 +66,7 @@ const grade = new ShaderPass({
       gl_FragColor = vec4(max(c, 0.), 1.); }`,
 });
 composer.addPass(bloom); composer.addPass(grade); composer.addPass(new OutputPass());
-let fancy = !LOW, ratio = Math.min(devicePixelRatio, LOW ? 1 : choice === 'high' ? 2 : 1.5);
+let fancy = !LOW, ratio = Math.min(devicePixelRatio, LOW ? 1 : TABLET ? 1.25 : choice === 'high' ? 2 : 1.5);
 function applyQuality() {
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = fancy;
@@ -91,7 +93,7 @@ function resize() {
 addEventListener('resize', resize);
 
 const world = new World(scene, renderer);
-if (!LOW) { world.sun.shadow.mapSize.set(3072, 3072); Object.assign(world.sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58 }); world.sun.shadow.radius = 2.5; }   // ombres plus nettes
+if (!LOW) { world.sun.shadow.mapSize.set(TABLET ? 2048 : 4096, TABLET ? 2048 : 4096); Object.assign(world.sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58 }); world.sun.shadow.radius = 2.5; }   // ombres plus nettes
 const particles = new Particles(scene);
 const skids = new SkidMarks(scene);
 const stunts = new Stunts(scene);

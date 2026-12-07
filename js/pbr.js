@@ -1,0 +1,72 @@
+// Textures PBR en fichiers (assets/textures) : albédo + normales + ORM (AO / rugosité / métal).
+// Le jeu démarre avec les textures de secours déjà dessinées, puis chaque matière s'améliore dès que ses images sont chargées :
+// jamais d'écran bloqué, jamais de chemin cassé (si une image manque, la matière garde son aspect d'origine).
+import * as THREE from '../vendor/three.module.js';
+import { LOW, TABLET } from './quality.js';
+
+// 2k sur ordinateur, 1k sur tablette, 512 sur téléphone
+export const TIER = LOW ? '512' : TABLET ? '1k' : '2k';
+const ORM_TIER = TIER === '2k' ? '1k' : TIER;      // AO / rugosité : une taille de moins (basses fréquences)
+const loader = new THREE.TextureLoader();
+let aniso = 8;
+export const setAnisotropy = v => { aniso = v; };
+
+function load(file, srgb, like) {
+  return new Promise(resolve => {
+    loader.load(`assets/textures/${file}`, t => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+      if (like) { t.repeat.copy(like.repeat); t.offset.copy(like.offset); }
+      resolve(t);
+    }, undefined, () => resolve(null));
+  });
+}
+
+/** Applique une matière PBR (set = « asphalt », « paving »…) à un MeshStandardMaterial existant. */
+export async function applyPBR(material, set, { repeat, albedo = true, normal = 1, detail = false, rough = 1, metal = null, orm = true } = {}) {
+  if (!material) return;
+  const like = { repeat: new THREE.Vector2(...(repeat ? [repeat, repeat] : [material.map?.repeat.x ?? 1, material.map?.repeat.y ?? 1])), offset: new THREE.Vector2() };
+  const [a, n, o] = await Promise.all([
+    albedo ? load(`${set}_albedo_${TIER}.jpg`, true, like) : null,
+    normal ? load(`${set}_normal_${TIER}.jpg`, false, like) : null,
+    orm ? load(`${set}_orm_${ORM_TIER}.jpg`, false, like) : null,
+  ]);
+  if (a) { material.map = a; }
+  if (n) { material.normalMap = n; material.normalScale.set(normal, normal); }
+  if (o) {
+    material.aoMap = o; material.aoMapIntensity = 1;
+    material.roughnessMap = o; material.roughness = rough;
+    if (metal !== null) { material.metalnessMap = o; material.metalness = metal; }
+  }
+  material.needsUpdate = true;
+}
+
+/** Façades : relief (briques, fenêtres en retrait, joints), verre brillant et salissures ; la couleur de teinte est conservée. */
+export async function applyFacadePBR(material, style) {
+  const like = { repeat: material.map.repeat.clone(), offset: material.map.offset.clone() };
+  const name = `facade_${style}`;
+  const ft = TIER === '2k' ? '1k' : TIER;       // les façades sont cuites en 1k (cellules de fenêtres de 128 px)
+  const [n, o] = await Promise.all([load(`${name}_normal_${ft}.jpg`, false, like), load(`${name}_orm_${ft}.jpg`, false, like)]);
+  if (n) { material.normalMap = n; material.normalScale.set(1, 1); }
+  if (o) {
+    material.aoMap = o; material.roughnessMap = o; material.metalnessMap = o;
+    material.roughness = 1; material.metalness = style === 'verre' ? .85 : .12;
+  }
+  material.needsUpdate = true;
+}
+
+/** Mer : normales d'eau animées (deux couches qui glissent en sens contraires). */
+export async function applyWater(material, tile = 60) {
+  const t = await load(`water_normal_${LOW ? '512' : '1k'}.jpg`, false, { repeat: new THREE.Vector2(tile, tile), offset: new THREE.Vector2() });
+  if (!t) return null;
+  material.normalMap = t; material.normalScale.set(.55, .55); material.needsUpdate = true;
+  return t;
+}
+
+export async function loadFoliage() {
+  const [a, n] = await Promise.all([load('foliage_rgba_512.png', true), load('foliage_normal_512.jpg', false)]);
+  if (a) a.wrapS = a.wrapT = THREE.ClampToEdgeWrapping;
+  if (n) n.wrapS = n.wrapT = THREE.ClampToEdgeWrapping;
+  return { map: a, normalMap: n };
+}
