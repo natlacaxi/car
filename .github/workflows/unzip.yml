@@ -1,0 +1,54 @@
+name: Décompresser les zip
+
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: unzip
+  cancel-in-progress: false
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Extraire les zip à la racine
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "Aucun zip à traiter"; exit 0; fi
+          for z in "${zips[@]}"; do
+            rm -rf /tmp/x && mkdir /tmp/x
+            unzip -q -o "$z" -d /tmp/x
+            # si le zip contient un seul dossier (ex. talco-city/), on prend son contenu
+            n=$(ls -A /tmp/x | wc -l)
+            if [ "$n" -eq 1 ] && [ -d /tmp/x/$(ls -A /tmp/x) ]; then src="/tmp/x/$(ls -A /tmp/x)"; else src=/tmp/x; fi
+            cp -a "$src"/. ./
+            git rm -q -f "$z"
+          done
+
+      - name: Commit et push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Décompression automatique des zip"
+          git pull --rebase -q origin ${{ github.ref_name }}
+          git push -q origin HEAD:${{ github.ref_name }}
+
+      - name: Relancer la publication GitHub Pages
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds
+        
