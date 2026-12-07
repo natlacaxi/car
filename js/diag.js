@@ -1,4 +1,4 @@
-// Diagnostic complet : touches Entrée, D, G, Entrée (dans cet ordre). Teste le moteur, le monde, les véhicules, la carte, la radio, les missions…
+// Outil de diagnostic interne : teste le moteur, le monde, les véhicules, la carte, les missions et la radio
 import { VERSION } from './version.js';
 import { LEVELS } from './missions.js';
 
@@ -43,7 +43,12 @@ export async function runDiagnostic(c, onRow) {
   await t('Entités', 'Passants (dont personnel)', () => [walkers.length > 40 && walkers.every(w => fin(w.x, w.z)), `${walkers.length} passants`]);
   await t('Entités', 'Trafic et police', () => [traffic.length > 0 && traffic.every(v => fin(v.x, v.z)), `${traffic.length} voitures, ${police.length} policiers`]);
   await t('Entités', 'Véhicules garés (police, ambulances, parkings)', () => { const t2 = {}; v15.parked.forEach(v => t2[v.type] = (t2[v.type] || 0) + 1); return [v15.parked.length > 20, Object.entries(t2).map(([k, n]) => `${k} ${n}`).join(', ')]; });
-  await t('Entités', 'Avions et bateaux', () => { const n = {}; v15.crafts.forEach(x => n[x.kind] = (n[x.kind] || 0) + 1); return [(n.plane || 0) >= 2 && (n.boat || 0) >= 2, `${n.plane} avions, ${n.boat} bateaux`]; });
+  await t('Entités', 'Avions, hélicoptères, bateaux, jet-skis, porte-conteneurs', () => { const n = {}; v15.crafts.forEach(x => n[x.kind] = (n[x.kind] || 0) + 1); return [(n.plane || 0) >= 3 && (n.heli || 0) >= 3 && (n.boat || 0) >= 3 && (n.jetski || 0) >= 4 && (n.ship || 0) >= 1, Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')]; });
+  await t('Monde', 'Grand aéroport (terminal, 2e piste, héliport)', () => [!!world.airport && world.airHit(1100, 440, 7, 3) !== null && world.airHit(1100, 440, 7, 60) === null, 'collisions aériennes ok']);
+  await t('Monde', 'Feux et lampadaires cassables', () => [world.props.signals?.list.length > 20 && world.props.poles.list.length > 20, `${world.props.signals?.list.length} feux, ${world.props.poles.list.length} lampadaires`]);
+  await t('Jeu', 'Natation (eau à la plage)', () => [typeof v15.afterWalk === 'function' && world.collide({ x: 0, z: 440, y: 0, canSwim: true }, .5) === null, 'prêt']);
+  await t('Hors ligne', 'Service worker actif', async () => { const r = await navigator.serviceWorker?.getRegistration(); return [!!r, r ? (r.active ? 'actif' : 'en cours d’installation') : 'indisponible (ouvre le jeu via https)']; });
+  await t('Hors ligne', 'Musiques téléchargées dans le cache', async () => { const hits = await Promise.all(c.PLAYLIST.map(([, u]) => caches.match(u))); const n = hits.filter(Boolean).length; return [n === c.PLAYLIST.length, `${n}/${c.PLAYLIST.length} en cache`]; });
   await t('Entités', 'Modèles de véhicules (bus, camion, moto, ambulance)', () => { const M = c.MODELS; return [['bus', 'camion', 'moto', 'ambulance', 'police', 'taxi'].every(k => M[k]), Object.keys(M).length + ' modèles']; });
   await t('Joueur', 'Position et santé valides', () => [fin(player.x, player.z, player.y) && G.hp > 0, `${player.x.toFixed(0)}, ${player.z.toFixed(0)} · ${Math.round(G.hp)} pv`]);
 
@@ -82,12 +87,15 @@ export function showDiag(c) {
   window.__diag = all;
 }
 
-// Code secret : Entrée, D, G, Entrée
+// Codes secrets (non documentés). Les touches du code ne déclenchent pas les actions du jeu.
 export function armDiag(c) {
+  const CODES = { 'Enter,d,g,Enter': () => showDiag(c), 'Enter,p,l,Enter': () => c.toggleCheat('police'), 'Enter,m,t,Enter': () => c.toggleCheat('god') };
   let seq = [], t0 = 0;
   addEventListener('keydown', e => {
     if (e.repeat) return; const now = performance.now(); if (now - t0 > 4000) seq = []; t0 = now;
-    seq.push(e.key.length === 1 ? e.key.toLowerCase() : e.key); seq = seq.slice(-4);
-    if (seq.join(',') === 'Enter,d,g,Enter') { seq = []; showDiag(c); }
-  });
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, next = [...seq, key].join(',');
+    if (CODES[next]) { seq = []; e.stopImmediatePropagation(); e.preventDefault(); CODES[next](); return; }
+    if (seq.length && Object.keys(CODES).some(k => k.startsWith(next))) { seq.push(key); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    seq = key === 'Enter' ? ['Enter'] : [];
+  }, true);
 }

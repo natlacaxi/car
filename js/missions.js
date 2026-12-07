@@ -154,4 +154,29 @@ LEVELS.push(
     steps: [{ type: 'kill', who: 'ped', n: 6, text: 'Frappe six passants (touche V ou bouton 👊)' }] },
 );
 
+
+// ---- V18 : nuit en taxi, moto, convoi au port, course des quais, nage à la plage, rondes ----
+STORY.push(
+  [0, [['Central taxi', 'Cinq clients t’attendent cette nuit, Lucia. Charge-les et dépose-les vite.'], [0, 'Compteur lancé, c’est parti.']]],
+  [1, [['Coursier', 'Pli urgent, six adresses, une moto. Les feux, tu connais… ou pas.'], [1, 'Je suis déjà en selle.']]],
+  [1, [['Port de Talco', 'Un camion de marchandises à livrer au quai, passage par la rocade nord.'], [1, 'Je file au port, camion chargé.']]],
+  [0, [['Organisateur', 'Course sur les quais : fais le tour de la ville avant la voiture violette.'], [0, 'Pied au plancher.']]],
+  [0, [['Vega', 'Il fait une chaleur de dingue. Un petit plongeon à la plage, ça te dit ?'], [0, 'Je prends mon maillot… enfin presque.']]],
+  [1, [['Commissariat', 'Ronde de nuit : deux contrôles puis un suspect à poursuivre.'], [1, 'Gyrophares allumés.']]],
+);
+LEVELS.push(
+  { open: true, nom: 'Taxi de nuit', desc: 'Taxi : prends cinq clients et dépose-les.', heure: 1, reward: 2300, time: 300, par: 200, inCar: true, car: 'taxi', start: { x: 3.5, z: -20, cap: 0 },
+    steps: [P(1, -1), P(-2, 1), P(2, 2), P(-3, -2), P(0, 3)].flatMap((p, i) => [{ type: 'goto', points: [p], car: true, stop: true, passenger: true, text: `Client ${i + 1}/5 : rejoins-le` }, { type: 'goto', points: [P(-i % 3, (i * 2) % 4 - 1, 8, 8)], car: true, stop: true, text: `Client ${i + 1}/5 : dépose-le` }]) },
+  { open: true, nom: 'Moto express', desc: 'Moto : livre six plis aux quatre coins de la ville.', heure: 14, reward: 2100, time: 150, par: 100, inCar: true, car: 'moto', start: { x: 3.5, z: 20, cap: 0 },
+    steps: [P(2, 0), P(3, 3), P(-1, 3), P(-3, 0), P(-2, -3), P(1, -3)].map((p, i) => ({ type: 'goto', points: [p], car: true, stop: false, text: `Pli ${i + 1}/6 : fonce` })) },
+  { open: true, nom: 'Convoi au port', desc: 'Camion : livre le chargement au quai du port.', heure: 5, reward: 2700, time: 240, par: 160, inCar: true, car: 'camion', start: { x: 3.5, z: 80, cap: 0 },
+    steps: [{ type: 'goto', points: [O(300, 330)], car: true, stop: false, text: 'Rejoins la rocade sud-est' }, { type: 'goto', points: [O(330, 395)], car: true, stop: true, text: 'Gare-toi au quai du port' }] },
+  { open: true, nom: 'Course des quais', desc: 'Fais le tour de la ville avant la voiture violette.', heure: 18, reward: 2400, time: 170, par: 110, inCar: true, car: 'sport', start: { x: 3.5, z: 330, cap: Math.PI / 2 },
+    steps: [{ type: 'race', speed: 36, car: true, text: 'Termine le tour avant le rival', points: [O(330, 330), O(330, -330), O(-330, -330), O(-330, 330), O(0, 330)] }] },
+  { open: true, nom: 'Plongeon à la plage', desc: 'À pied : va jusqu’à la plage et nage en pleine mer.', heure: 15, reward: 1200, time: 150, par: 80, spawn: O(0, 360),
+    steps: [{ type: 'goto', points: [O(0, 470)], foot: true, text: 'Entre dans l’eau et nage jusqu’à la bouée' }] },
+  { open: true, nom: 'Ronde de nuit', desc: 'Voiture de police : deux contrôles, puis un suspect à poursuivre.', heure: 23, reward: 2900, time: 270, par: 180, inCar: true, car: 'police', start: { x: 96, z: 42, cap: 0 },
+    steps: [{ type: 'goto', points: [P(2, 2)], car: true, stop: true, text: 'Contrôle 1 : arrête-toi sur place' }, { type: 'goto', points: [P(-2, 2)], car: true, stop: true, text: 'Contrôle 2 : arrête-toi sur place' }, { type: 'catch', model: 'muscle', color: 0x111111, speed: 19, text: 'Poursuis et éperonne le suspect' }, { type: 'goto', points: [COMM], car: true, stop: true, text: 'Retourne au commissariat' }] },
+);
+
 LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });

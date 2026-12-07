@@ -1,4 +1,4 @@
-// Extras V8 : tours visitables (appartements, locataires), hélicoptère, bombes, campagne géante, foules, code de triche
+// Extras V8 : tours visitables (appartements, locataires), hélicoptère, bombes, campagne géante, foules
 import * as THREE from '../vendor/three.module.js';
 import { Walker } from './entities.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
@@ -284,7 +284,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
       for (let n = 0; n < (LOW ? 6 : 10); n++) { const w = new Walker(scene, spot); w.pace = .6 + Math.random() * .6; walkers.push(w); }
     }
   };
-  // Code de triche : Entrée, C, H, Entrée
+  // Raccourci caché
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); state.cheat.push(k); state.cheat = state.cheat.slice(-4);
     if (state.cheat.join() === 'enter,c,h,enter') { save.money = 999999999; persist(); toast('💰 Argent illimité !'); sound.init?.(); }

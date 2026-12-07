@@ -46,7 +46,7 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 ## V8 — Grand Talco Auto
 - 3 tours visitables (parkings) : appartements, escalier, locataires, toit ; hélicoptère sur la tour du centre (E pour piloter, Espace monter, Maj descendre).
 - Bombes (B / 💣) : les tours s'effondrent. Voiture qui explose après trop de chocs. Foules sur les trottoirs.
-- Code Entrée, C, H, Entrée = argent illimité. Campagne géante (js/extras.js).
+- Campagne géante (js/extras.js).
 
 ## V9 — Quartier des loisirs (route plein est depuis la ceinture)
 - Concession TALCO MOTORS : 6 voitures exposées, E pour acheter (la voiture t'attend devant).
@@ -90,7 +90,18 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 
 ## Version 17
 - **Version affichée** en petit sur l'écran d'accueil (fichier `js/version.js` : à augmenter de 1 à chaque livraison).
-- **Diagnostic** : touches Entrée, D, G, Entrée (dans l'ordre) ouvrent un rapport qui teste le moteur, le monde, les véhicules, la carte, les missions et les trois musiques. Bouton « Copier » pour envoyer le rapport.
 - **Carte** : icônes (🏥 🚓 🏛️ 🅿️ 🏦 ✈️ ⚓ 🚌), noms de lieux, avenues, arbres et lampadaires à fort zoom, boussole, échelle, coordonnées, mode « suivi » (◎) et liste de destinations rapides en bas.
 - **Graphismes** : netteté accrue, aberration chromatique légère, grain de film, ombres plus fines (appareils puissants) ; l'option « Beau » monte aussi la résolution.
 - **Musique** : le troisième titre est `music-rhyno.m4a`.
+
+## Version 18
+- **Version** affichée en bas de l'écran d'accueil (« Version 18 »), pour vérifier que la mise à jour est bien passée.
+- **Hors ligne** : le jeu et les trois musiques sont téléchargés à l'installation (cache du service worker) ; la radio fonctionne sans connexion après la première ouverture en ligne.
+- **Radio** : les trois titres s'enchaînent automatiquement.
+- **Chocs** : on ne meurt en voiture qu'après plus de 5 impacts en 5 secondes. Poteaux, feux et arbres tombent à partir de 40 km/h ; à plus de 100 km/h ils sont projetés ; au-delà de 200 km/h le choc est mortel.
+- **Montagne Talco et étages de parking** : la voiture ne se croit plus en l'air (les commandes répondent), la caméra ne passe plus sous le relief.
+- **Avions et hélicoptères** ne traversent plus les bâtiments ni la montagne (rebond à basse vitesse, crash à grande vitesse).
+- **Mer** : on peut entrer dans l'eau à la plage et nager. Jet-skis (plage et port), bateaux, **porte-conteneurs** pilotable au port.
+- **Grand aéroport** : terminal vitré, deuxième piste, tarmac avec avions de ligne, balisage lumineux, héliport avec trois hélicoptères pilotables.
+- **Véhicules** : rétroviseurs, poignées, plaques, échappements, spoilers, galeries de toit, girouette du bus, casque de moto.
+- **Missions** : 6 nouvelles (Taxi de nuit, Moto express, Convoi au port, Course des quais, Plongeon à la plage, Ronde de nuit), soit 34 au total.

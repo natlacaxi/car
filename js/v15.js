@@ -2,6 +2,7 @@
 // voitures garées (parkings, commissariat, hôpital, dépôt), avion et bateau pilotables, onde de choc des bombes
 import * as THREE from 'three';
 import { Car, Person, Walker, MODELS } from './entities.js';
+import { buildHeli, buildJetski, buildShip } from './craft2.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -9,7 +10,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 export function createV15(env) {
   const { scene, world, particles, sound, G, save, persist, toast, walkers, traffic, police, crime, ex, getPlayer, getVehicle, setWanted, dist, blowPlayerCar, forceExit } = env;
-  const st = { yaw: 0, pitch: 0, zoom: 1, idle: 0, parked: [], craft: null, job: null, jobWait: 0, camDist: [14, 5], lastType: null, punchT: 0, arm: 0, drivers: 0 };
+  const st = { cheat: { police: false, god: false }, yaw: 0, pitch: 0, zoom: 1, idle: 0, parked: [], craft: null, job: null, jobWait: 0, camDist: [14, 5], lastType: null, punchT: 0, arm: 0, drivers: 0 };
   const P = getPlayer;
 
   /* ---------- Caméra libre : clic droit + glisser (souris) ou un doigt sur la scène ---------- */
@@ -157,7 +158,7 @@ for (const s of world.homeStaff || []) staff(s);
   const fadeEl = () => $('fade');
   const setFade = (bg, op, text = '', dur = 1) => { const f = fadeEl(); if (!f) return; f.style.transition = `opacity ${dur}s, background ${dur}s`; f.style.background = bg; f.style.opacity = op; f.textContent = text; };
   st.knockout = () => {
-    if (st.dying || st.waking) return;
+    if (st.dying || st.waking || st.cheat.god) return;
     const pl = P(); forceExit(); st.craft = null; pl.group.visible = true;
     st.dying = { t: 0, ph: 0, x: pl.x, z: pl.z }; sound.lose?.(); G.shake = Math.max(G.shake, .6);
     toast('💀 Tu es mort…');
@@ -259,52 +260,97 @@ for (const s of world.homeStaff || []) staff(s);
     g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
     return { kind: 'boat', g, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 26 };
   }
-  const crafts = [buildPlane(880, 250, Math.PI / 2), buildPlane(1060, 298, Math.PI / 2, 0xfff1c2, 0xb91c1c), buildBoat(262, 431, 0), buildBoat(300, 436, .2, 0xe0e7ff), buildBoat(-18, 470, Math.PI, 0xfde68a)];
+  const hp = world.airport?.helipad ?? { x: 885, z: 385 };
+  const crafts = [buildPlane(880, 250, Math.PI / 2), buildPlane(1060, 298, Math.PI / 2, 0xfff1c2, 0xb91c1c), buildPlane(1070, 110, Math.PI / 2, 0xe8f0ff, 0x0f766e),
+    buildHeli(scene, hp.x - 7, hp.z, Math.PI / 2), buildHeli(scene, hp.x + 7, hp.z, Math.PI / 2, 0x1d4ed8), buildHeli(scene, hp.x, hp.z - 70, 0, 0x16a34a, 0xfff1c2),
+    buildBoat(262, 431, 0), buildBoat(300, 436, .2, 0xe0e7ff), buildBoat(-18, 470, Math.PI, 0xfde68a),
+    buildJetski(scene, -60, 436, 0, 0xff6b00), buildJetski(scene, -30, 438, 0, 0x06b6d4), buildJetski(scene, 40, 436, 0, 0xa3e635), buildJetski(scene, 70, 440, 0, 0xf43f5e), buildJetski(scene, 335, 432, 0, 0xfacc15),
+    buildShip(scene, 330, 462, Math.PI / 2)];
   st.crafts = crafts;
-  world.landmarks?.push({ name: 'Piste d’avion', x: 880, z: 250 });
-  const isWater = (x, z) => z > 428 || (world.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r - 4);
-  const nearCraft = () => { const p = P(); return !st.craft && !getVehicle() && !ex.flying && crafts.find(c => dist(c, p) < c.r && p.y < 1.5); };
+  world.landmarks?.push({ name: 'Piste d’avion', x: 880, z: 250 }, { name: 'Porte-conteneurs', x: 330, z: 462 }, { name: 'Plage (jet-skis)', x: 0, z: 410 });
+  const isWater = (x, z) => z > 424 || (world.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r - 4);
+  const waterCraft = c => c.kind === 'boat' || c.kind === 'jetski' || c.kind === 'ship';
+  const nearCraft = () => { const p = P(); if (st.craft || getVehicle() || ex.flying) return null; let best = null, bd = 1e9; for (const c of crafts) { const d = dist(c, p); if (d < c.r && d < bd && p.y < 1.8 && p.y > -2.2) { best = c; bd = d; } } return best; };
+  const NAMES = { plane: 'l’avion', heli: 'l’hélicoptère', boat: 'le bateau', jetski: 'le jet-ski', ship: 'le porte-conteneurs' };
+  const CAM = { plane: [22, 7], heli: [20, 7], boat: [13, 4.6], jetski: [9, 3.4], ship: [58, 22] };
   st.use = () => {
     if (st.craft) {
       const c = st.craft;
-      if (c.kind === 'plane' && (c.alt > 1.2 || c.speed > 14)) { toast('Pose l’avion et ralentis pour descendre'); return true; }
-      if (c.kind === 'boat' && c.speed > 8) { toast('Ralentis pour descendre'); return true; }
+      if ((c.kind === 'plane' && (c.alt > 1.2 || c.speed > 14)) || (c.kind === 'heli' && (c.alt > 1.2 || c.speed > 6))) { toast('Pose l’appareil et ralentis pour descendre'); return true; }
+      if (waterCraft(c) && c.speed > (c.kind === 'ship' ? 4 : 8)) { toast('Ralentis pour descendre'); return true; }
       st.craft = null; const p = P(); p.group.visible = true; p.y = 0; p.vy = 0;
-      const a = c.hd + Math.PI / 2; p.x = c.x + Math.sin(a) * 4; p.z = c.z + Math.cos(a) * 4;
-      if (c.kind === 'boat' && isWater(p.x, p.z)) { p.x = c.x - Math.sin(c.hd) * 9; p.z = c.z - Math.cos(c.hd) * 9; }
+      const a = c.hd + Math.PI / 2, off = c.kind === 'ship' ? 12 : 4; p.x = c.x + Math.sin(a) * off; p.z = c.z + Math.cos(a) * off;
+      if (waterCraft(c) && isWater(p.x, p.z)) { p.y = -1.1; }
       sound.door(); G.snapCam = true; return true;
     }
     const c = nearCraft(); if (!c) return false;
-    st.craft = c; P().group.visible = false; c.speed = 0; st.camDist = c.kind === 'plane' ? [22, 7] : [13, 4.6]; G.snapCam = true; sound.door();
-    setWanted(5); toast(c.kind === 'plane' ? '✈️ Avion volé ! 5 étoiles · ↑ gaz · Espace : cabrer · Maj : piquer' : '🚤 Bateau volé ! 5 étoiles · ↑ gaz · ◀ ▶ barre');
+    st.craft = c; P().group.visible = false; c.speed = 0; st.camDist = CAM[c.kind]; G.snapCam = true; sound.door();
+    setWanted(5); toast({ plane: '✈️ Avion volé ! 5 étoiles · ↑ gaz · Espace : cabrer · Maj : piquer', heli: '🚁 Hélicoptère volé ! 5 étoiles · ↑ avancer · Espace : monter · Maj : descendre', boat: '🚤 Bateau volé ! 5 étoiles · ↑ gaz · ◀ ▶ barre', jetski: '🌊 Jet-ski volé ! 5 étoiles · ↑ gaz · ◀ ▶ barre', ship: '🚢 Porte-conteneurs volé ! 5 étoiles · ↑ gaz · ◀ ▶ barre (virages lents)' }[c.kind]);
     return true;
   };
-  st.prompt = () => st.craft ? (st.craft.kind === 'plane' && st.craft.alt < 1.2 && st.craft.speed < 14 || st.craft.kind === 'boat' && st.craft.speed < 8 ? 'E · Descendre' : '') : (nearCraft() ? (nearCraft().kind === 'plane' ? 'E · Voler l’avion' : 'E · Voler le bateau') : '');
+  st.prompt = () => { if (st.craft) { const c = st.craft; return ((c.kind === 'plane' || c.kind === 'heli') && c.alt < 1.2 && c.speed < (c.kind === 'heli' ? 6 : 14)) || (waterCraft(c) && c.speed < (c.kind === 'ship' ? 4 : 8)) ? 'E · Descendre' : ''; } const c = nearCraft(); return c ? `E · Voler ${NAMES[c.kind]}` : ''; };
+  const crashCraft = (c, p) => { ex.explode(c.x, c.alt + 1.5, c.z, c.kind === 'ship' ? 4 : 3.4); if (c.kind === 'plane') ex.explode(c.x + 3, c.alt + 2, c.z - 2, 3, .15); st.craft = null; p.group.visible = true; c.g.visible = false; c.speed = 0; c.alt = 0; c.vy = 0; Object.assign(c, { x: c.home.x, z: c.home.z, hd: c.home.hd }); c.g.position.set(c.x, 0, c.z); c.g.rotation.set(0, c.hd, 0); setTimeout(() => { c.g.visible = true; }, 8000); p.y = 0; crime.damagePlayer(999); };
   st.fly = (dt, ctl) => {
-    const c = st.craft, p = P(); let crash = false;
-    c.hd -= ctl.x * (c.kind === 'plane' ? 1.1 : 1.5) * dt * clamp(c.speed / 6, .2, 1);
+    const c = st.craft, p = P(); let crash = false; const air = c.kind === 'plane' || c.kind === 'heli', t = performance.now();
     if (c.kind === 'plane') {
+      c.hd -= ctl.x * 1.1 * dt * clamp(c.speed / 6, .2, 1);
       const target = ctl.y > .1 ? 82 * ctl.y : ctl.y < -.1 ? 0 : c.speed > 2 ? c.speed * .995 : 0;
       c.speed += (target - c.speed) * Math.min(1, dt * (ctl.y < -.1 ? 1.4 : .6)); c.speed = Math.max(0, c.speed);
       const fly = c.speed > 30;
       if (fly && ctl.brake) c.vy += (14 - c.vy) * Math.min(1, dt * 1.6); else if (ctl.boost && c.alt > 0) c.vy += (-16 - c.vy) * Math.min(1, dt * 1.8); else if (c.alt > .05) c.vy += (fly ? -1.5 : -12 - (30 - c.speed)) * dt * 2;
-      if (c.alt <= 0 && c.vy < 0) { if (c.vy < -14 || c.speed > 72 && c.vy < -6) crash = true; c.vy = 0; }
-      c.alt = Math.max(0, c.alt + c.vy * dt); if (c.alt <= 0) c.vy = Math.max(0, c.vy);
+      if (c.alt <= 0 && c.vy < 0) { if (c.vy < -14 || (c.speed > 72 && c.vy < -6)) crash = true; c.vy = 0; }
+      c.alt = Math.max(0, c.alt + c.vy * dt); if (c.alt <= 0) c.vy = Math.max(0, c.vy); if (c.alt > 500) c.vy = Math.min(c.vy, 0);
       c.g.rotation.set(-clamp(c.vy * .03, -.4, .4), c.hd, clamp(ctl.x * .5 * (c.alt > 1), -.6, .6), 'YXZ'); for (const pr of c.props) pr.rotation.z += dt * (30 + c.speed);
-      if (c.alt > 400) c.vy = Math.min(c.vy, 0);
+    } else if (c.kind === 'heli') {
+      c.hd -= ctl.x * 1.5 * dt * (c.alt > .5 ? 1 : .15);
+      c.spin = Math.min(1, (c.spin || 0) + dt * .6); const up = c.spin > .55;
+      c.speed += ((c.alt > .5 ? ctl.y * 48 : 0) - c.speed) * Math.min(1, dt * .9);
+      const want = ctl.brake && up ? 11 : ctl.boost ? -11 : 0; c.vy += (want - c.vy) * Math.min(1, dt * 2);
+      c.alt = Math.max(0, c.alt + c.vy * dt); if (c.alt <= 0) { c.vy = Math.max(0, c.vy); if (c.speed > 8) c.speed *= .9; } if (c.alt > 320) c.vy = Math.min(0, c.vy);
+      c.g.rotation.set(clamp(ctl.y * .2, -.3, .3) * (c.alt > .5), c.hd, clamp(ctl.x * .28, -.4, .4) * (c.alt > .5), 'YXZ');
+      for (const r of c.rotors) r.rotation.y += dt * 40 * c.spin; c.rotors[1].rotation.y -= dt * 40 * c.spin; c.rotors[1].rotation.z += dt * 50 * c.spin;
+      if (c.alt > .5 && c.alt < 3 && Math.random() < dt * 30) particles.emit(c.x, .4, c.z, 0xd8c9a0, 1, 5, 0, .8);
     } else {
-      const target = ctl.y * 30; c.speed += (target - c.speed) * Math.min(1, dt * .8);
-      const nx = c.x + Math.sin(c.hd) * c.speed * dt, nz = c.z + Math.cos(c.hd) * c.speed * dt;
-      if (!isWater(nx, nz)) { c.speed *= -.2; G.shake = Math.max(G.shake, .3); sound.thud(); } else c.alt = Math.sin(performance.now() / 380) * .12;
-      c.g.rotation.set(Math.sin(performance.now() / 500) * .03 - c.speed * .004, c.hd, -ctl.x * .12 * clamp(c.speed / 20, 0, 1), 'YXZ');
-      if (Math.abs(c.speed) > 6 && Math.random() < dt * 40) particles.emit(c.x - Math.sin(c.hd) * 4, .3, c.z - Math.cos(c.hd) * 4, 0xe8f6ff, 1, 2, -.1, 1.2);
+      const big = c.kind === 'ship', jet = c.kind === 'jetski';
+      c.hd -= ctl.x * (big ? .22 : jet ? 1.9 : 1.5) * dt * clamp(Math.abs(c.speed) / (big ? 3 : 6), .15, 1);
+      c.speed += (ctl.y * (big ? 15 : jet ? 42 : 30) - c.speed) * Math.min(1, dt * (big ? .25 : .8));
+      c.alt = Math.sin(t / (big ? 1400 : 380)) * (big ? .2 : .12);
+      c.g.rotation.set(Math.sin(t / 500) * .03 - c.speed * (jet ? .006 : .004), c.hd, -ctl.x * (jet ? .35 : .12) * clamp(c.speed / 20, 0, 1) + Math.sin(t / 700) * (big ? .015 : .0), 'YXZ');
+      if (Math.abs(c.speed) > 6 && Math.random() < dt * 40) { const back = (big ? 36 : 4) * Math.sign(c.speed); particles.emit(c.x - Math.sin(c.hd) * back, .3, c.z - Math.cos(c.hd) * back, 0xe8f6ff, 1, 2.5, -.1, 1.2); }
     }
-    const mv = c.kind === 'boat' && !isWater(c.x + Math.sin(c.hd) * c.speed * dt, c.z + Math.cos(c.hd) * c.speed * dt) ? 0 : c.speed;
-    c.x = clamp(c.x + Math.sin(c.hd) * mv * dt, -1590, 1590); c.z = clamp(c.z + Math.cos(c.hd) * mv * dt, -1590, 1590);
-    c.g.position.set(c.x, c.alt + (c.kind === 'boat' ? c.alt : 0), c.z);
+    // Déplacement avec collisions : bâtiments et relief pour les appareils volants, rivage pour les bateaux
+    const mx = Math.sin(c.hd) * c.speed * dt, mz = Math.cos(c.hd) * c.speed * dt, nx = clamp(c.x + mx, -1590, 1590), nz = clamp(c.z + mz, -1590, 1590);
+    if (air) {
+      const hit = c.alt > 0 || Math.abs(c.speed) > 1 ? world.airHit(nx, nz, c.kind === 'plane' ? 7 : 3, c.alt + (c.kind === 'plane' ? 1.5 : .5)) : null;
+      if (hit && !(hit.terrain && c.alt <= .2)) { if (Math.abs(c.speed) > (c.kind === 'plane' ? 14 : 18)) crash = true; else { c.speed *= -.25; G.shake = Math.max(G.shake, .5); sound.thud(); } } else { c.x = nx; c.z = nz; }
+    } else {
+      const pts = c.kind === 'ship' ? [[0, c.len / 2 - 6], [0, -c.len / 2 + 6], [5, 0], [-5, 0]] : [[0, 2]];
+      const ok = pts.every(([lx, lz]) => isWater(nx + Math.cos(c.hd) * lx + Math.sin(c.hd) * lz, nz - Math.sin(c.hd) * lx + Math.cos(c.hd) * lz));
+      if (ok) { c.x = nx; c.z = nz; } else { c.speed *= -.2; G.shake = Math.max(G.shake, .4); sound.thud(); }
+    }
+    c.g.position.set(c.x, waterCraft(c) ? c.alt : c.alt, c.z);
     G.footCam = c.hd; Object.assign(p, { x: c.x, z: c.z, y: c.alt + 2, cap: c.hd, vy: 0 });
-    sound.update?.call; if (crash) { ex.explode(c.x, c.alt + 1, c.z, 3.4); c.g.visible = false; st.craft = null; p.group.visible = true; c.speed = 0; c.alt = 0; c.g.position.set(c.home.x, 0, c.home.z); c.g.rotation.set(0, c.home.hd, 0); c.x = c.home.x; c.z = c.home.z; c.hd = c.home.hd; setTimeout(() => { c.g.visible = true; }, 6000); crime.damagePlayer(999); }
+    if (crash) crashCraft(c, p);
   };
+
+  /* ---------- Natation : on peut entrer dans la mer à la plage et nager ---------- */
+  let swimPrev = null, swimT = 0, wasSwim = false;
+  const swimming = () => { const p = P(); return !getVehicle() && !st.craft && !ex.flying && !st.dying && !st.waking && isWater(p.x, p.z); };
+  const afterWalk = dt => {
+    const p = P(); p.canSwim = true;
+    if (swimming()) {
+      swimT += dt; if (swimPrev && Math.hypot(p.x - swimPrev.x, p.z - swimPrev.z) < 3) { p.x = swimPrev.x + (p.x - swimPrev.x) * .42; p.z = swimPrev.z + (p.z - swimPrev.z) * .42; }
+      const moving = swimPrev && Math.hypot(p.x - swimPrev.x, p.z - swimPrev.z) > .002;
+      p.y = -.85 + Math.sin(swimT * 2.4) * .06; p.vy = 0; p.rig.rotation.x = -1.3; p.rig.position.y = .1;
+      const k = moving ? 5.2 : 1.8; for (const [i, [sh, el]] of p.arms.entries()) { sh.rotation.x = -2.5 + Math.sin(swimT * k + i * Math.PI) * 1.5; sh.rotation.z = 0; el.rotation.x = -.3; }
+      for (const [i, [hip, kn]] of p.legs.entries()) { hip.rotation.x = Math.sin(swimT * k * 1.6 + i * Math.PI) * .5; kn.rotation.x = .1; }
+      if (!wasSwim) { particles.emit(p.x, 0, p.z, 0xe8f6ff, 18, 6, .6, 1); sound.thud(); toast('🏊 Tu nages !'); }
+      if (moving && Math.random() < dt * 18) particles.emit(p.x, 0, p.z, 0xe8f6ff, 2, 2, -.2, 1);
+      wasSwim = true;
+    } else if (wasSwim) { wasSwim = false; p.rig.rotation.x = 0; p.rig.position.y = 0; p.y = 0; }
+    swimPrev = { x: p.x, z: p.z };
+  };
+  st.afterWalk = afterWalk;
 
   /* ---------- Jobs : police, ambulance, taxi ---------- */
   const mark = new THREE.Group(); mark.visible = false; scene.add(mark);
@@ -377,30 +423,35 @@ mark.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, .3, 8, 30).rotateX(Math.PI 
   }
 
   /* ---------- Lampadaires, arbres : on les casse en roulant dedans ---------- */
+  // Règle : on ne meurt que si on percute plus de 5 fois quelque chose en 5 secondes
+  const hitTimes = [];
+  st.impact = () => { if (st.cheat.god) return false; const now = performance.now(); hitTimes.push(now); while (hitTimes.length && now - hitTimes[0] > 5000) hitTimes.shift(); const v = getVehicle(); if (v) v.health = Math.max(v.health, 9); if (hitTimes.length > 5) { hitTimes.length = 0; return true; } return false; };
   let lastSp = 0;
   function propHits(dt) {
     const v = getVehicle(); if (!v || G.mode !== 'play') { lastSp = 0; return; }
-    const sp = Math.max(lastSp, Math.abs(v.speed)); lastSp = Math.abs(v.speed);
-    if (sp < 3) return;
+    lastSp = Math.max(Math.abs(v.speed), lastSp - 9 * dt); const sp = lastSp, kmh = sp * 3.6;   // vitesse « de crête » juste avant le choc
+    if (kmh < 40) return;                      // en dessous de 40 km/h, ça rebondit sans rien casser
     const sn = Math.sin(v.cap), cs = Math.cos(v.cap), hw = v.spec.w / 2 + .35, hl = v.spec.l / 2 + .35;
     for (const [kind, i, x, z] of world.propsNear(v.x, v.z, v.spec.l / 2 + 2)) {
       const dx = x - v.x, dz = z - v.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, P = world.props[kind];
       if (Math.abs(lx) > hw + P.r || Math.abs(lz) > hl + P.r) continue;
       const dir = Math.hypot(v.vx || 0, v.vz || 0) > 1 ? [v.vx, v.vz] : [sn * Math.sign(v.speed || 1), cs * Math.sign(v.speed || 1)];
-      const tree = kind !== 'poles';
-      world.breakProp(kind, i, dir[0], dir[1], Math.min(2, sp / 14));
-      particles.emit(x, tree ? 2.5 : 3, z, tree ? 0x3c7d34 : 0xffd166, tree ? 14 : 10, 7, .4, 1.2); sound.thud(); G.shake = Math.max(G.shake, tree ? .6 : .35);
-      const k = tree ? .45 : .72; v.speed *= k; if (v.vx !== undefined) { v.vx *= k; v.vz *= k; }
-      v.damage(sp * (tree ? 1.1 : .5));
-      if (tree && sp > 22 && !st.dying) { toast('💥 Choc mortel contre un arbre !'); v.speed = 0; if (v.vx !== undefined) v.vx = v.vz = 0; G.shake = 1.2; crime.damagePlayer(999); }
-      else toast(tree ? '🌳 Arbre déraciné !' : '💡 Lampadaire arraché !');
+      const tree = kind === 'trees' || kind === 'palms', fast = kmh >= 100;
+      world.breakProp(kind, i, dir[0], dir[1], fast ? 2.2 : 1);
+      particles.emit(x, tree ? 2.5 : 3, z, tree ? 0x3c7d34 : 0xffd166, tree ? 14 : 10, fast ? 11 : 7, .4, 1.2); sound.thud(); G.shake = Math.max(G.shake, fast ? .9 : .5);
+      const k = (tree ? .5 : .78) + (fast ? .12 : 0); v.speed *= k; if (v.vx !== undefined) { v.vx *= k; v.vz *= k; }
+      v.damage(sp * (tree ? .6 : .35));
+      if (kmh > 200) { toast('💥 Choc mortel à plus de 200 km/h !'); v.speed = 0; if (v.vx !== undefined) v.vx = v.vz = 0; G.shake = 1.4; crime.damagePlayer(999); }
+      else { toast(kind === 'signals' ? '🚦 Feu arraché !' : tree ? '🌳 Arbre déraciné !' : '💡 Lampadaire arraché !'); if (st.impact()) blowPlayerCar(); }
       break;
     }
   }
 
   /* ---------- Mise à jour générale ---------- */
   st.update = (dt, ctl) => {
-    punchCool -= dt; st.idle += dt;
+    punchCool -= dt; st.idle += dt; P().canSwim = true;
+    if (st.cheat.police && G.wanted) G.wanted = 0;
+    if (st.cheat.god) { if (G.hp < 100) G.hp = 100; const v0 = getVehicle(); if (v0 && v0.health < 60) v0.health = 60; }
     if (ctl.pressed.has('punch') && !st.dying && !st.waking) punch();
     if (!drag && (getVehicle() || st.craft) && st.idle > 2.2) { const k = Math.min(1, dt * 2); st.yaw -= st.yaw * k; st.pitch -= st.pitch * k; }
     mark.visible && (mark.rotation.y += dt, mark.visible = !!st.job);
@@ -409,13 +460,15 @@ mark.add(new THREE.Mesh(new THREE.TorusGeometry(3.4, .3, 8, 30).rotateX(Math.PI 
   };
   // Pose des bras du joueur pendant un coup de poing (après l'animation de marche)
   st.post = dt => {
-    if (st.punchT <= 0) return;
+    afterWalk(dt);
+    if (st.punchT <= 0 || wasSwim) return;
     st.punchT -= dt; const k = Math.sin((1 - Math.max(0, st.punchT) / .26) * Math.PI), pl = P(), [sh, el] = pl.arms[st.arm];
     sh.rotation.x = -1.65 * k; sh.rotation.z = 0; el.rotation.x = -.2 * k;
   };
   st.reset = () => {
     if (st.job) endJob(''); st.craft = null; st.yaw = st.pitch = 0; st.zoom = 1; st.dying = st.waking = null; { const r = P().rig; r.rotation.x = 0; r.position.y = 0; }
-    for (const c of crafts) { c.g.position.set(c.home.x, 0, c.home.z); c.g.rotation.set(0, c.home.hd, 0); Object.assign(c, { x: c.home.x, z: c.home.z, hd: c.home.hd, speed: 0, alt: 0, vy: 0 }); c.g.visible = true; }
+    for (const c of crafts) { c.g.position.set(c.home.x, 0, c.home.z); c.g.rotation.set(0, c.home.hd, 0); Object.assign(c, { x: c.home.x, z: c.home.z, hd: c.home.hd, speed: 0, alt: 0, vy: 0, spin: 0 }); c.g.visible = true; }
+    wasSwim = false; swimPrev = null;
     for (const d of world.debris) d.t = 101; world.updateDebris(0);
     for (const w of [...walkers]) if (w.isDriver) w.release(w);
     for (const c of traffic) c.frozen = false; st.drivers = 0; setFade('#000', 0, '', .01);

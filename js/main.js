@@ -131,6 +131,7 @@ const makeToken = p => { const m = new THREE.Mesh(tokenGeo, tokenMat); m.positio
 const G = { mode: 'menu', level: null, wanted: 0, hidden: 0, busted: 0, cam: 0, snapCam: true, stepTime: 0, shake: 0, bigMap: false, crashCool: 0, hp: 100, kills: { cop: 0, ped: 0, car: 0 }, copWant: null, loot: null };
 
 function setWanted(n) {
+  if (v15.cheat.police) { G.wanted = 0; return; }
   n = Math.max(0, Math.min(5, n));
   if (n > G.wanted) { sound.alert(); toast('🚨 Recherché'); G.hidden = 0; }
   G.wanted = n;
@@ -278,6 +279,7 @@ function blowCar(dmg = 45) {
 }
 function die() {
   if (v15.locked) return;
+  if (v15.cheat.god) { G.hp = 100; return; }
   if (G.level !== null) return finish(false, 'Tu es à terre.');
   if (G.level === null) return v15.knockout();
   const fee = Math.min(save.money, 100); save.money -= fee; persist(); sound.lose();
@@ -485,6 +487,7 @@ function carContacts() {
     }
     if (-closing > 8 && G.crashCool <= 0) {
       impactFx(-closing); vehicle.damage(-closing * .8); G.crashCool = 1; G.drift = 0;
+      if (v15.impact()) { blowCar(); return; }
       if (traffic.includes(c) && G.level === null) v15.rage(c);
       if (police.includes(c)) { c.health -= -closing * 3; if (c.health <= 0) { c.health = 1; crime.explode(c); } }
       if (G.level === null || police.includes(c)) setWanted(Math.max(G.wanted + (police.includes(c) ? 1 : 0), 1));
@@ -643,6 +646,7 @@ function updateCamera(dt) {
       camera.position.y += (want.y - camera.position.y) * (1 - Math.exp(-4 * dt));
     }
   }
+  camera.position.y = Math.max(camera.position.y, world.heightAt(camera.position.x, camera.position.z, (me.y || 0) + 1) + 1.3);   // jamais sous le relief (montagne)
   if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.5); camera.position.x += (Math.random() - .5) * G.shake; camera.position.y += (Math.random() - .5) * G.shake; }
   camera.lookAt(look);
   if (vehicle && G.cam !== 2) camera.rotateZ(-(vehicle.yaw || 0) * Math.min(1, speed / 30) * .018);
@@ -849,7 +853,7 @@ function step(dt) {
       let hit = 0;
       ctl.assist = save.assist;
       for (let i = 0; i < 3; i++) hit = Math.max(hit, vehicle.drive(dt / 3, ctl, world));
-      if (hit > 6 && G.crashCool <= 0) { impactFx(hit); vehicle.damage(hit); G.crashCool = .6; G.wallHits += hit > 14 ? 2 : 1; if (G.wallHits >= 8) { blowCar(); return; } }
+      if (hit > 6 && G.crashCool <= 0) { impactFx(hit); vehicle.damage(hit); G.crashCool = .6; if (v15.impact()) { blowCar(); return; } }
     }
     carContacts();
     vehicle.nitro = Math.min(100, vehicle.nitro + dt * 4);
@@ -967,6 +971,11 @@ settings.autoGas = save.autoGas; settings.touch = matchMedia('(pointer: coarse)'
 initInput(); applyQuality(); menu();
 $('loading').remove();
 // Accès pour les tests automatiques
-$('ver').textContent = 'v' + VERSION;
-armDiag({ get world() { return world; }, renderer, G, v15, walkers, traffic, police, scene, save, MODELS, openBigMap, PLAYLIST, carTrack, sound, get player() { return player; } });
+$('ver').textContent = 'Version ' + VERSION;
+function toggleCheat(name) {
+  const on = v15.cheat[name] = !v15.cheat[name]; toast(on ? '✔' : '✖');
+  if (name === 'police' && on) { G.wanted = 0; G.busted = 0; while (police.length) police.pop().remove(); crime.reset(); }
+  if (name === 'god' && on) { G.hp = 100; if (vehicle) vehicle.health = 100; }
+}
+armDiag({ toggleCheat, get world() { return world; }, renderer, G, v15, walkers, traffic, police, scene, save, MODELS, openBigMap, PLAYLIST, carTrack, sound, get player() { return player; } });
 window.__game = { v15, walkers, crime, world, scene, camera, renderer, G, start, nextLine, traffic, get player() { return player; }, police, get vehicle() { return vehicle; }, get car() { return myCar; }, toggleVehicle, LEVELS };

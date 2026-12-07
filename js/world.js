@@ -5,6 +5,7 @@ import { LOW } from './quality.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
 import { buildCivic, buildGarage, buildHouses } from './civic.js';
+import { buildAirportPlus } from './airport.js';
 import { buildCountry } from './extras.js';
 import { buildCountry2 } from './country.js';
 
@@ -72,14 +73,27 @@ export class World {
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
     this.buildSignals();
+    this.airport = buildAirportPlus(this, { mat, canvasTexture }); this.landmarks.push(...this.airport.landmarks);
     this.flush();
     this.sky();
   }
   key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
   addSolid(minX, maxX, minZ, maxZ, h, y0, y1) {
-    const k = this.key((minX + maxX) / 2, (minZ + maxZ) / 2);
-    if (!this.solids.has(k)) this.solids.set(k, []);
-    const o = { minX, maxX, minZ, maxZ, h, y0, y1 }; this.solids.get(k).push(o); o.key = k; return o;
+    const o = { minX, maxX, minZ, maxZ, h, y0, y1, keys: [] };
+    for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
+      const k = i + ',' + j; if (!this.solids.has(k)) this.solids.set(k, []); this.solids.get(k).push(o); o.keys.push(k);
+    }
+    o.key = o.keys[0]; return o;   // un grand obstacle est rangé dans toutes les cases qu'il touche
+  }
+  // Obstacle en l'air : bâtiment plus haut que l'altitude donnée, ou relief (montagne) ; sert aux avions et hélicoptères
+  airHit(x, z, r, alt) {
+    const th = this.heightAt(x, z, 99); if (th > 2 && alt < th + 1.5) return { terrain: true };
+    const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of this.solids.get(i + ',' + j) || []) {
+      if (s.h <= alt || s.y0 !== undefined) continue;
+      if (x > s.minX - r && x < s.maxX + r && z > s.minZ - r && z < s.maxZ + r) return s;
+    }
+    return null;
   }
   // Éléments cassables : liste des éléments proches (sans ceux déjà cassés)
   propsNear(x, z, r = 8) {
@@ -98,20 +112,20 @@ export class World {
       me.castShadow = true; piv.add(me); im.setMatrixAt(i, zero); im.instanceMatrix.needsUpdate = true;
     }
     this.scene.add(piv);
-    const s = P.solids[i], arr = s && this.solids.get(s.key); if (arr) { const k = arr.indexOf(s); if (k >= 0) arr.splice(k, 1); }
+    const s = P.solids[i]; if (s) for (const key of s.keys) { const arr = this.solids.get(key); const k = arr ? arr.indexOf(s) : -1; if (k >= 0) arr.splice(k, 1); }
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    this.debris.push({ piv, kind, P, i, saved, t: 0, tilt: 0, w: .6 * power, max: kind === 'poles' ? 1.5 : 1.38, dx, dz, axis: new THREE.Vector3(dz, 0, -dx), lift: kind === 'poles' ? 0 : .9, slide: (kind === 'poles' ? .4 : 1.6) * power });
+    this.debris.push({ piv, kind, P, i, saved, t: 0, tilt: 0, w: .6 * power, max: kind === 'poles' || kind === 'signals' ? 1.5 : 1.38, dx, dz, axis: new THREE.Vector3(dz, 0, -dx), lift: kind === 'poles' || kind === 'signals' ? 0 : .9, slide: (kind === 'poles' || kind === 'signals' ? .4 : 1.6) * power });
     return true;
   }
   updateDebris(dt) {
     for (let n = this.debris.length - 1; n >= 0; n--) {
       const d = this.debris[n]; d.t += dt;
-      if (d.tilt < d.max) { d.w += dt * (d.kind === 'poles' ? 4.5 : 3.2); d.tilt = Math.min(d.max, d.tilt + d.w * dt); }
+      if (d.tilt < d.max) { d.w += dt * (d.kind === 'poles' || d.kind === 'signals' ? 4.5 : 3.2); d.tilt = Math.min(d.max, d.tilt + d.w * dt); }
       const k = d.tilt / d.max; d.piv.quaternion.setFromAxisAngle(d.axis, d.tilt);
       d.piv.position.set(d.P.list[d.i][0] + d.dx * d.slide * k, d.lift * Math.sin(Math.min(1, k * 1.6) * Math.PI) * .8, d.P.list[d.i][1] + d.dz * d.slide * k);
       if (d.t > 100) {            // le mobilier urbain est remplacé au bout d'un moment
         this.scene.remove(d.piv); d.P.meshes.forEach((im, j) => { im.setMatrixAt(d.i, d.saved[j]); im.instanceMatrix.needsUpdate = true; });
-        const s = d.P.solids[d.i]; if (s) { if (!this.solids.has(s.key)) this.solids.set(s.key, []); this.solids.get(s.key).push(s); }
+        const s = d.P.solids[d.i]; if (s) for (const key of s.keys) { if (!this.solids.has(key)) this.solids.set(key, []); this.solids.get(key).push(s); }
         d.P.broken.delete(d.i); this.debris.splice(n, 1);
       }
     }
@@ -136,7 +150,7 @@ export class World {
         hit = { x: dx, z: dz };
       }
     }
-    if (Math.abs(p.x) < 420 && p.z > 410) { p.z = 410; hit = { x: 0, z: -1 }; }
+    if (!p.canSwim && Math.abs(p.x) < 420 && p.z > 410) { p.z = 410; hit = { x: 0, z: -1 }; }
     for (const a of ['x', 'z']) if (Math.abs(p[a]) > this.limit) {
       const s = Math.sign(p[a]); p[a] = s * this.limit; hit = { x: a === 'x' ? -s : 0, z: a === 'z' ? -s : 0 };
     }
@@ -389,13 +403,22 @@ export class World {
   buildSignals() {
     const lamp = c => new THREE.MeshStandardMaterial({ color: 0x15161a, emissive: c, emissiveIntensity: 0 });
     this.signalMats = [[lamp(0xff2a1a), lamp(0x25ff70)], [lamp(0xff2a1a), lamp(0x25ff70)]];
-    const dark = mat(0x23262d, { metalness: .5 });
+    const dark = mat(0x23262d, { metalness: .5 }), sigs = [], solids = [];
     for (let i = -HALF + 1; i < HALF; i++) for (let k = -HALF + 1; k < HALF; k++) for (const s of [-1, 1]) for (const axis of [0, 1]) {
       const x = node(i) + s * 7.7, z = node(k) + (axis ? -s : s) * 7.7;
-      this.put(dark, new THREE.CylinderGeometry(.12, .15, 4.4, 8), x, 2.2, z); this.addSolid(x - .15, x + .15, z - .15, z + .15, 3);
-      this.box(dark, .55, 1.25, .55, x, 4.9, z);
-      for (const c of [0, 1]) this.box(this.signalMats[axis][c], axis ? .6 : .3, .32, axis ? .3 : .6, x, c ? 4.6 : 5.2, z);
+      sigs.push([x, z, axis]); solids.push(this.addSolid(x - .15, x + .15, z - .15, z + .15, 3));
     }
+    // Feux dessinés en instances : on peut les arracher un par un
+    const inst = (geo, material, place) => {
+      const m = new THREE.InstancedMesh(geo, material, sigs.length), o = new THREE.Object3D();
+      sigs.forEach((v, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); place(o, v); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+      m.castShadow = true; m.frustumCulled = false; this.scene.add(m); return m;
+    };
+    const at = (o, [x, z]) => o.position.set(x, 0, z);
+    const meshes = [inst(new THREE.CylinderGeometry(.12, .15, 4.4, 8).translate(0, 2.2, 0), dark, at), inst(new THREE.BoxGeometry(.55, 1.25, .55).translate(0, 4.9, 0), dark, at)];
+    for (const axis of [0, 1]) for (const c of [0, 1]) meshes.push(inst(new THREE.BoxGeometry(axis ? .6 : .3, .32, axis ? .3 : .6).translate(0, c ? 4.6 : 5.2, 0), this.signalMats[axis][c], (o, v) => { at(o, v); if (v[2] !== axis) o.scale.setScalar(0); }));
+    this.props.signals = { list: sigs, meshes, solids, r: .3, broken: new Set(), h: 5.5 };
+    sigs.forEach((v, i) => { const k = Math.floor(v[0] / 32) + ',' + Math.floor(v[1] / 32); if (!this.propGrid.has(k)) this.propGrid.set(k, []); this.propGrid.get(k).push(['signals', i, v[0], v[1]]); });
     this.clock = 0;
   }
   green(axis) { const t = this.clock % 16; return axis === 0 ? t < 7 : t >= 8 && t < 15; }

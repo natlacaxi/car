@@ -139,6 +139,19 @@ export class Car {
     add(g.chrome, mat(0xdfe4ea, { metalness: 1, roughness: .18 }));
     add(g.heads, this.head); add(g.tails, this.tail);
     if (type === 'taxi') add(boxAt(.9, .26, .36, 0, g.top + .2, g.mid), mat(0xffffff, { emissive: 0xffcc33, emissiveIntensity: .8 }));
+    // Détails communs : rétroviseurs, poignées et joints de portes, plaques, échappements, antenne
+    if (type !== 'moto') {
+      const plate = mat(0xf4f1e6, { roughness: .5 }), seam = mat(0x0c0d10, { roughness: .8 });
+      for (const sd of [-1, 1]) {
+        add(boxAt(.2, .13, .1, sd * (w / 2 + .1), g.top * .72, g.mid + l * .1), mat(0x15171c, { roughness: .4 })); add(boxAt(.04, .06, .22, sd * (w / 2 + .03), g.top * .55, g.mid - l * .02), mat(0xdfe4ea, { metalness: 1, roughness: .2 }));
+        add(boxAt(.025, g.top * .5, .02, sd * (w / 2 + .012), g.top * .55, g.mid + l * .06), seam); add(boxAt(.025, g.top * .5, .02, sd * (w / 2 + .012), g.top * .55, g.mid - l * .14), seam);
+      }
+      add(boxAt(.52, .13, .03, 0, .52, l / 2 + .02), plate); add(boxAt(.52, .13, .03, 0, .6, -l / 2 - .02), plate);
+      if (!['bus', 'camion', 'ambulance'].includes(type)) for (const sd of [-1, 1]) add(boxAt(.13, .09, .2, sd * (w / 2 - .45), .34, -l / 2 - .06), mat(0x9aa3ad, { metalness: 1, roughness: .2 }));
+      if (['sport', 'muscle', 'bolide'].includes(type)) { add(boxAt(w - .35, .07, .4, 0, g.top * .9, -l / 2 + .28), paintMat(color ?? this.spec.color)); for (const sd of [-1, 1]) add(boxAt(.07, .22, .1, sd * (w / 2 - .5), g.top * .8, -l / 2 + .3), seam); }
+      if (['suv', 'pickup', 'van'].includes(type)) for (const sd of [-1, 1]) add(boxAt(.05, .05, l * .36, sd * (w / 2 - .22), g.top + .06, g.mid), mat(0xc7ced8, { metalness: 1, roughness: .25 }));
+      if (type === 'bus') { add(boxAt(w - .6, .5, .05, 0, 3.0, l / 2 - .03), mat(0xffb020, { emissive: 0xff9a00, emissiveIntensity: .9 })); for (const sd of [-1, 1]) add(boxAt(.05, 1.7, .9, sd * (w / 2 + .01), 1.1, l / 2 - 2.4), mat(0x15171c)); }
+    } else add(new THREE.SphereGeometry(.23, 12, 10), mat(0xf4f5f7, { metalness: .4, roughness: .3 })).position.set(0, 1.72, -.25);
     if (type === 'ambulance') {
       for (const s of [-1, 1]) { add(boxAt(.05, .9, .9, s * (w / 2 + .005), 1.3, -.2), mat(0xd62839)); add(boxAt(.05, .25, .9, s * (w / 2 + .01), 1.3, -.2), mat(0xffffff)); }
       this.lights = [0xff2020, 0x2050ff].map((c, i) => add(boxAt(.55, .18, .34, i ? .34 : -.34, g.top + .16, g.mid), new THREE.MeshStandardMaterial({ color: c, emissive: c })));
@@ -168,7 +181,8 @@ export class Car {
   }
   /* Conduite : boîte automatique, braquage selon la vitesse, adhérence limitée, dérapage */
   drive(dt, ctl, world) {
-    if (this.air > 0 || (this.y > .06 && this.y > rampAt(this.x, this.z).h + .06)) return this.fly(dt, ctl, world);
+    // Le sol peut être une montagne ou l'étage d'un parking : on ne passe en vol que si on est vraiment au-dessus du relief
+    if (this.air > 0 || (this.y > .06 && this.y > Math.max(rampAt(this.x, this.z).h, world.heightAt(this.x, this.z, this.y)) + .06)) return this.fly(dt, ctl, world);
     const fx = Math.sin(this.cap), fz = Math.cos(this.cap), rx = -fz, rz = fx;
     let av = this.vx * fx + this.vz * fz, lat = this.vx * rx + this.vz * rz;
     const spec = this.spec, wet = world.rain ? .7 : 1;
