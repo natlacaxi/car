@@ -1,5 +1,6 @@
 // V15 : bâtiments publics visitables (hôpital, commissariat avec parking, mairie) et parkings à étages
 import * as THREE from 'three';
+import { applyPBR } from './pbr.js';
 
 const KINDS = {
   hopital: { name: 'Hôpital de Talco', title: 'HÔPITAL', sub: 'URGENCES · 24h/24', wall: 0xf1f3f5, accent: 0xd62839, bg: '#0e7490', zf: 5, zb: -21, floor: ['#e9f1f4', '#cfe0e7'] },
@@ -201,6 +202,7 @@ export function buildGarage(w, { mat, canvasTexture }, cx, cz, label = 'P') {
 export function buildHouses(w, { mat }, cx, cz) {
   const M = (c, o = {}) => mat(c, { roughness: .85, ...o });
   const walls = [M(0xe8dcc4), M(0xd9a77f), M(0xc9d3dd), M(0xe6c7a1)], roofs = [M(0xa4452f), M(0x7a3b2c), M(0x555b66)];
+  roofs.forEach(m => applyPBR(m, 'roof', { repeat: 2.2, normal: 1.1, rough: .94, metal: 0 }).catch(() => {}));
   const inner = M(0xf4f1ea), wood = M(0x6a4a2c), dark = M(0x2b2e35), grass = M(0x4f9a43), white = M(0xf4f4f4), sofaM = M(0x7a3f3f), bedM = M(0x3f5f7a), rug = M(0xa4503f), tileM = M(0xb59a7a), bathM = M(0x9fc3d6);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9ed0e6, transparent: true, opacity: .35, roughness: .1, metalness: .3, depthWrite: false });
   const lampM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), screen = new THREE.MeshBasicMaterial({ color: 0x3a6fd8 }), green = M(0x3c7d34);

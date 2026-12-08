@@ -4,6 +4,7 @@ import { Walker } from './entities.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { createVenues } from './venues.js';
+import { applyPBR } from './pbr.js';
 
 const FLOORS = [.3, 7, 14, 21], ROOF = 28, R = 13.5;
 
@@ -19,6 +20,7 @@ export function buildCountry(w, { mat, rnd, node }) {
   const road = (x, z, a, len) => { (w.countryRoads ||= []).push([x - Math.sin(a) * len / 2, z - Math.cos(a) * len / 2, x + Math.sin(a) * len / 2, z + Math.cos(a) * len / 2, 11]); w.put(asphalt, new THREE.BoxGeometry(11, .05, len + 1), x, .04, z, a); w.put(line, new THREE.BoxGeometry(.3, .06, len * .5), x, .05, z, a); };
   const spots = [];   // (les routes aléatoires ont été supprimées : le réseau routier est tracé proprement dans country.js)
   const walls = [mat(0xe8dcc4), mat(0xd9a77f), mat(0xc9d3dd), mat(0xe6c7a1)], roofs = [mat(0xa4452f), mat(0x7a3b2c), mat(0x555b66)];
+  roofs.forEach(m => applyPBR(m, 'roof', { repeat: 1.8, normal: 1.1, rough: .94, metal: 0 }).catch(() => {}));
   const house = (x, z, a) => {
     const sx = 7 + rnd() * 5, sz = 6 + rnd() * 4, h = 4 + rnd() * 3, m = walls[Math.floor(rnd() * 4)];
     w.put(m, new THREE.BoxGeometry(sx, h, sz), x, h / 2, z, a, true);
