@@ -1,5 +1,19 @@
 # Grand Talco Auto VI
 
+## Version 25 — matériaux de toiture PBR
+- **Nouvelles textures de tuiles** : cartes albédo, normales et ORM (occlusion / rugosité / métal) en 512 px, 1k et 2k.
+- **Toitures des immeubles du centre-ville** : relief et variations de surface appliqués aux couvertures.
+- **Maisons visitables et villages** : les toits résidentiels et les maisons de campagne utilisent le même matériau PBR, avec une répétition adaptée à leur taille.
+- **Compatibilité appareil** : 512 px sur téléphone, 1k sur tablette, 2k sur ordinateur via le chargeur PBR existant.
+- **Cache hors ligne** : les variantes 512 px et 1k sont ajoutées au préchargement ; la variante 2k est chargée à la demande.
+- **Carte et gameplay** : aucune modification des coordonnées, de la géométrie de la map, des collisions, des missions ou des règles de conduite dans cette version.
+
+## Version 20 — fondations monde ouvert
+- **Carte et géométrie conservées** : cette mise à jour ne modifie ni le tracé de la ville, ni les bâtiments, ni les positions des objets.
+- **Cache hors ligne renforcé** : préchargement des fichiers essentiels et des textures 512 px / 1k ; les textures 2k sont mises en cache à leur premier chargement pour éviter un téléchargement massif sur tablette.
+- **Installation plus fiable** : les textures et musiques ne font plus échouer l'installation du service worker si une ressource secondaire est momentanément indisponible.
+- **Version affichée** : passage à la version 20.
+
 ## Version 19 — rendu HD (PBR)
 - **Textures en fichiers** (`assets/textures`) : albédo + normales + ORM (occlusion / rugosité / métal) pour l'asphalte, les trottoirs, l'herbe, le sable, les 3 styles de façades (briques en relief, fenêtres en retrait, verre brillant) et l'eau animée. 2k sur ordinateur, 1k sur tablette, 512 sur téléphone (choix automatique, `js/pbr.js`).
 - Le jeu démarre tout de suite avec les anciennes textures, puis chaque matière s'améliore dès que ses images sont chargées : aucun écran bloqué, aucun chemin cassé.
@@ -114,3 +128,12 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - **Grand aéroport** : terminal vitré, deuxième piste, tarmac avec avions de ligne, balisage lumineux, héliport avec trois hélicoptères pilotables.
 - **Véhicules** : rétroviseurs, poignées, plaques, échappements, spoilers, galeries de toit, girouette du bus, casque de moto.
 - **Missions** : 6 nouvelles (Taxi de nuit, Moto express, Convoi au port, Course des quais, Plongeon à la plage, Ronde de nuit), soit 34 au total.
+
+
+## Version 26 — Mobilier urbain
+
+- Ajout de quatre abribus 3D avec structure métallique, panneaux vitrés, banc et panneau d'information.
+- Ajout de corbeilles et de bornes de protection sur les trottoirs.
+- Les nouveaux éléments sont ajoutés sans modifier le tracé des routes, les parcelles ou les bâtiments.
+- Nouveau module `js/streetlife.js`, chargé par `world.js`.
+- Cache hors ligne mis à jour en `talco-city-v26`.

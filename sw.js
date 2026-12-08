@@ -1,18 +1,115 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v19';
+const VERSION = 'talco-city-v26';
 // Les musiques sont téléchargées avec le jeu (cache séparé qui survit aux mises à jour) : le jeu et la radio marchent hors ligne
 const MUSIC_CACHE = 'talco-music';
 const MUSIC = ['flowers', 'lunch', 'rhyno'].map(n => `https://natlacaxi.github.io/car/music-${n}.m4a`);
 const isMusic = url => MUSIC.includes(url.split('?')[0]);
-const FILES = ['./', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/main.js', './js/world.js', './js/entities.js', './js/stunts.js', './js/districts.js', './js/bank.js', './js/crime.js', './js/quality.js', './js/pbr.js', './js/audio.js', './js/input.js', './js/missions.js', './js/extras.js', './js/venues.js', './js/country.js', './favicon.png', './favicon-512.png', './logo.png', './apple-touch-icon.png', './favicon-maskable-512.png', './js/route.js', './js/civic.js', './js/v15.js', './js/version.js', './js/diag.js', './js/airport.js', './js/craft2.js',
+const FILES = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/style.css',
+  './js/main.js',
+  './js/world.js',
+  './js/streetlife.js',
+  './js/entities.js',
+  './js/stunts.js',
+  './js/districts.js',
+  './js/bank.js',
+  './js/crime.js',
+  './js/quality.js',
+  './js/pbr.js',
+  './js/audio.js',
+  './js/input.js',
+  './js/missions.js',
+  './js/extras.js',
+  './js/venues.js',
+  './js/country.js',
+  './js/route.js',
+  './js/civic.js',
+  './js/v15.js',
+  './js/version.js',
+  './js/diag.js',
+  './js/airport.js',
+  './js/craft2.js',
   './vendor/three.module.js',
-  ...['postprocessing/Pass', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/ShaderPass', 'postprocessing/MaskPass', 'postprocessing/UnrealBloomPass', 'postprocessing/OutputPass',
-    'shaders/CopyShader', 'shaders/LuminosityHighPassShader', 'shaders/OutputShader', 'utils/BufferGeometryUtils'].map(f => `./vendor/addons/${f}.js`),
-  './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+  './vendor/addons/postprocessing/Pass.js',
+  './vendor/addons/postprocessing/EffectComposer.js',
+  './vendor/addons/postprocessing/RenderPass.js',
+  './vendor/addons/postprocessing/ShaderPass.js',
+  './vendor/addons/postprocessing/MaskPass.js',
+  './vendor/addons/postprocessing/UnrealBloomPass.js',
+  './vendor/addons/postprocessing/OutputPass.js',
+  './vendor/addons/shaders/CopyShader.js',
+  './vendor/addons/shaders/LuminosityHighPassShader.js',
+  './vendor/addons/shaders/OutputShader.js',
+  './vendor/addons/utils/BufferGeometryUtils.js',
+  './favicon.png',
+  './favicon-512.png',
+  './favicon-maskable-512.png',
+  './apple-touch-icon.png',
+  './logo.png',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
+const TEXTURES = [
+  './assets/textures/roof_albedo_1k.jpg',
+  './assets/textures/roof_albedo_512.jpg',
+  './assets/textures/roof_normal_1k.jpg',
+  './assets/textures/roof_normal_512.jpg',
+  './assets/textures/roof_orm_1k.jpg',
+  './assets/textures/roof_orm_512.jpg',
+  './assets/textures/asphalt_albedo_1k.jpg',
+  './assets/textures/asphalt_albedo_512.jpg',
+  './assets/textures/asphalt_normal_1k.jpg',
+  './assets/textures/asphalt_normal_512.jpg',
+  './assets/textures/asphalt_orm_1k.jpg',
+  './assets/textures/asphalt_orm_512.jpg',
+  './assets/textures/facade_brique_normal_1k.jpg',
+  './assets/textures/facade_brique_normal_512.jpg',
+  './assets/textures/facade_brique_orm_1k.jpg',
+  './assets/textures/facade_brique_orm_512.jpg',
+  './assets/textures/facade_moderne_normal_1k.jpg',
+  './assets/textures/facade_moderne_normal_512.jpg',
+  './assets/textures/facade_moderne_orm_1k.jpg',
+  './assets/textures/facade_moderne_orm_512.jpg',
+  './assets/textures/facade_verre_normal_1k.jpg',
+  './assets/textures/facade_verre_normal_512.jpg',
+  './assets/textures/facade_verre_orm_1k.jpg',
+  './assets/textures/facade_verre_orm_512.jpg',
+  './assets/textures/foliage_normal_512.jpg',
+  './assets/textures/foliage_rgba_512.png',
+  './assets/textures/grass_albedo_1k.jpg',
+  './assets/textures/grass_albedo_512.jpg',
+  './assets/textures/grass_normal_1k.jpg',
+  './assets/textures/grass_normal_512.jpg',
+  './assets/textures/grass_orm_1k.jpg',
+  './assets/textures/grass_orm_512.jpg',
+  './assets/textures/paving_albedo_1k.jpg',
+  './assets/textures/paving_albedo_512.jpg',
+  './assets/textures/paving_normal_1k.jpg',
+  './assets/textures/paving_normal_512.jpg',
+  './assets/textures/paving_orm_1k.jpg',
+  './assets/textures/paving_orm_512.jpg',
+  './assets/textures/sand_albedo_1k.jpg',
+  './assets/textures/sand_albedo_512.jpg',
+  './assets/textures/sand_normal_1k.jpg',
+  './assets/textures/sand_normal_512.jpg',
+  './assets/textures/sand_orm_1k.jpg',
+  './assets/textures/sand_orm_512.jpg',
+  './assets/textures/water_normal_1k.jpg',
+  './assets/textures/water_normal_512.jpg'
+];
 
 self.addEventListener('install', e => e.waitUntil(Promise.all([
+  // Le cœur du jeu est obligatoire ; les textures et musiques sont préchargées sans faire échouer l'installation si le réseau coupe.
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))),
+  caches.open(VERSION).then(c => Promise.allSettled(TEXTURES.map(async f => {
+    if (await c.match(f)) return;
+    const r = await fetch(f, { cache: 'reload' });
+    if (r.ok) await c.put(f, r);
+  }))),
   caches.open(MUSIC_CACHE).then(c => Promise.allSettled(MUSIC.map(async u => { if (await c.match(u)) return; const r = await fetch(u, { mode: 'cors' }); if (r.ok) await c.put(u, r); }))),
 ]).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

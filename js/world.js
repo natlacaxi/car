@@ -9,6 +9,7 @@ import { buildCivic, buildGarage, buildHouses } from './civic.js';
 import { buildAirportPlus } from './airport.js';
 import { buildCountry } from './extras.js';
 import { buildCountry2 } from './country.js';
+import { buildStreetLife } from './streetlife.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
@@ -76,6 +77,7 @@ export class World {
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
     this.buildSignals();
+    buildStreetLife(this);
     this.airport = buildAirportPlus(this, { mat, canvasTexture }); this.landmarks.push(...this.airport.landmarks);
     this.flush();
     this.sky();
@@ -254,6 +256,7 @@ export class World {
     const shopGlass = new THREE.MeshStandardMaterial({ map: shopfront(false), emissiveMap: shopfront(true), emissive: 0xffffff, emissiveIntensity: 0, roughness: .15, metalness: .45 });
     this.shopMat = shopGlass;
     const stone = mat(0x4a4642), roof = mat(0x35373d), metal = mat(0x9aa0a8, { metalness: .7, roughness: .35 });
+    applyPBR(roof, 'roof', { repeat: 3.5, normal: 1.15, rough: .92, metal: 0 }).catch(() => {});
     const awnings = [0xc0392b, 0x1f7a6d, 0xd4a017, 0x2f4b8f, 0xb03a77].map(c => mat(c));
     this.signMats = [['PIZZA ROMA', '#ff5d73'], ['CAFÉ LUNA', '#ffd166'], ['HÔTEL AZUR', '#4cc9f0'], ['TALCO SHOP', '#c77dff'], ['SURF CLUB', '#80ffdb'], ['CINÉMA ROXY', '#ff9f1c']].map(([name, color]) => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 96;

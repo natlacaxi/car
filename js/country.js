@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { Car } from './entities.js';
 import { LOW } from './quality.js';
+import { applyPBR } from './pbr.js';
 
 export function buildCountry2(w, { mat, rnd }) {
   const out = { landmarks: [] }, S = w.scene, rr = (a, b) => a + rnd() * (b - a), roads = (w.countryRoads ||= []), PI = Math.PI;
@@ -48,6 +49,7 @@ export function buildCountry2(w, { mat, rnd }) {
 
   // Villes : réseau de rues tourné d'un angle différent pour chacune, église, mairie, places, lampadaires
   const walls = [mat(0xe8dcc4), mat(0xd9a77f), mat(0xc9d3dd), mat(0xe6c7a1), mat(0xcfe0c3)], roofs = [mat(0xa4452f), mat(0x7a3b2c), mat(0x555b66)], stone = mat(0xd8d2c4), cream = mat(0xe9e1cf);
+  roofs.forEach(m => applyPBR(m, 'roof', { repeat: 1.9, normal: 1.1, rough: .94, metal: 0 }).catch(() => {}));
   const carColors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x14b8a6, 0xf97316];
   const town = (cx, cz, ang, name) => {
     const ca = Math.cos(ang), sa = Math.sin(ang), T = (lx, lz) => [cx + lx * ca + lz * sa, cz - lx * sa + lz * ca], P = 46;
