@@ -1,2 +1,2 @@
 // Numéro de version affiché sur l'écran d'accueil
-export const VERSION = 26;
+export const VERSION = 27;

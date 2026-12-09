@@ -4,6 +4,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { mat, node, rnd, HALF } from './world.js';
 import { rampAt } from './stunts.js';
 import { LOW } from './quality.js';
+import { applyCarPaint, applyTire } from './pbr.js';
 
 // max : m/s · acc : m/s² · grip : accélération latérale maximale · drift : tendance à glisser
 export const MODELS = {
@@ -117,7 +118,14 @@ const paints = new Map();
 function paintMat(color) {
   if (!paints.has(color)) paints.set(color, LOW ? new THREE.MeshStandardMaterial({ color, metalness: .45, roughness: .3 })
     : new THREE.MeshPhysicalMaterial({ color, metalness: .55, roughness: .32, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 }));
-  return paints.get(color);
+  const m = paints.get(color); applyCarPaint(m).catch(() => {});     // paillettes métallisées + légère variation de brillance
+  return m;
+}
+// Pneus : sculptures de la bande de roulement (une seule matière pour toutes les roues du jeu)
+let tireMat = null;
+function getTireMat() {
+  if (!tireMat) { tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1c21, roughness: .95 }); applyTire(tireMat).catch(() => {}); }
+  return tireMat;
 }
 
 const flameGeo = new THREE.ConeGeometry(.13, 1.3, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -.65);
@@ -133,7 +141,9 @@ export class Car {
     this.head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1c8, emissiveIntensity: .35, roughness: .15 });
     const add = (geo, material, cast = false) => { const m = new THREE.Mesh(geo, material); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
     add(g.paint, paintMat(color ?? this.spec.color), true);
-    add(g.roof, BLACKROOF.has(type) ? mat(0x14161b, { metalness: .6, roughness: .25 }) : paintMat(color ?? this.spec.color), true);
+    const roofMat = BLACKROOF.has(type) ? mat(0x14161b, { metalness: .6, roughness: .25 }) : paintMat(color ?? this.spec.color);
+    if (BLACKROOF.has(type)) applyCarPaint(roofMat).catch(() => {});
+    add(g.roof, roofMat, true);
     add(g.glass, mat(0x2a4566, { metalness: .95, roughness: .03, envMapIntensity: 1.8 }), true);
     add(g.dark, mat(0x101217, { roughness: .6 }));
     add(g.chrome, mat(0xdfe4ea, { metalness: 1, roughness: .18 }));
@@ -167,7 +177,7 @@ export class Car {
     for (const [sx, sz] of (type === 'moto' ? [[0, 1], [0, -1]] : [[-1, 1], [1, 1], [-1, -1], [1, -1]])) {
       const pivot = new THREE.Group(), wheel = new THREE.Group();
       pivot.position.set(sx * (w / 2 - .12), .47, sz * g.wz); this.group.add(pivot); pivot.add(wheel);
-      const t = new THREE.Mesh(tireGeo, mat(0x0d0e11, { roughness: .95 })); t.castShadow = true; wheel.add(t);
+      const t = new THREE.Mesh(tireGeo, getTireMat()); t.castShadow = true; wheel.add(t);
       wheel.add(new THREE.Mesh(rimGeo, mat(type === 'bolide' ? 0xd6b25e : 0xc7ced8, { metalness: .95, roughness: .25 })));
       this.wheels.push(wheel); if (sz > 0) this.fronts.push(pivot);
     }

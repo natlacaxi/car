@@ -108,7 +108,7 @@ export function buildCivic(w, { mat, canvasTexture }, kind, cx, cz) {
     npc('visitor', -13.7, -3.9, 0, 'sit');
     solidBox(M(0x3b3f48, { metalness: .6 }), 3, 2.4, .6, -17, 1.3, -21.2); B(M(0x111111), 2.6, .5, .1, -17, 2.1, -20.85, false);
     // Parking de la police (devant le commissariat)
-    const asphalt = M(0x3f424a), paint = M(0xe9e9e9);
+    const asphalt = w.roadMat, paint = M(0xe9e9e9);
     B(asphalt, 44, .06, 25, 0, .26, zf + 12.8, false);
     for (const row of [zf + 7, zf + 17]) for (const bx of [-18, -14, -10, 10, 14, 18]) {
       B(paint, .15, .02, 5.2, bx - 2, .3, row, false); B(paint, .15, .02, 5.2, bx + 2, .3, row, false);
@@ -148,7 +148,7 @@ export function buildCivic(w, { mat, canvasTexture }, kind, cx, cz) {
 /* ---------- Parking à étages : 3 niveaux, deux rampes, pilastres, voitures garées ---------- */
 export function buildGarage(w, { mat, canvasTexture }, cx, cz, label = 'P') {
   const M = (c, o = {}) => mat(c, { roughness: .85, ...o });
-  const conc = M(0xb4b2ab), conc2 = M(0x8d8b85), asphalt = M(0x3d4046), paint = M(0xe9e9e9), dark = M(0x2b2e35), lampM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+  const conc = M(0xb4b2ab), conc2 = M(0x8d8b85), asphalt = w.roadMat, paint = M(0xe9e9e9), dark = M(0x2b2e35), lampM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
   const B = (m, bw, bh, bd, x, y, z, sh = true) => w.box(m, bw, bh, bd, cx + x, y, cz + z, sh);
   const S = (x0, x1, z0, z1, h = 14, y0, y1) => w.addSolid(cx + x0, cx + x1, cz + z0, cz + z1, h, y0, y1);
   const L1 = 5.5, L2 = 11, N = 21, bays = [], WH = L2 + 1.1;

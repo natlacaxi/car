@@ -4,13 +4,13 @@ import { Walker } from './entities.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
 import { createVenues } from './venues.js';
-import { applyPBR } from './pbr.js';
+import { applyPBR, applyBark, applyLeaves } from './pbr.js';
 
 const FLOORS = [.3, 7, 14, 21], ROOF = 28, R = 13.5;
 
 // Construit la campagne : routes sinueuses dans tous les sens, villages, forêts, champs
 export function buildCountry(w, { mat, rnd, node }) {
-  const S = w.scene, asphalt = mat(0x393c43, { roughness: .85 }), line = mat(0xdedede);
+  const S = w.scene, asphalt = w.roadMat, line = mat(0xdedede);
   const grass = new THREE.MeshStandardMaterial({ color: 0x5a9a43, roughness: 1 }), N = 1650, M = 424;
   for (const [x0, x1, z0, z1] of [[-N, N, -N, -M], [-N, -M, -M, M], [M, N, -M, M], [-N, -M, M, N], [M, N, M, N]]) {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), grass);
@@ -28,6 +28,7 @@ export function buildCountry(w, { mat, rnd, node }) {
     const c = Math.max(sx, sz) / 2 + .5; w.addSolid(x - c, x + c, z - c, z + c, h);
   };
   const trunk = mat(0x6b4a2f), leaf = [mat(0x2f6b2a, { flatShading: true }), mat(0x3c7d34, { flatShading: true }), mat(0x4f8a3a, { flatShading: true })];
+  applyBark(trunk).catch(() => {}); leaf.forEach(m => applyLeaves(m).catch(() => {}));
   for (let i = 0; i < (LOW ? 200 : 450); i++) {                    // forêts
     const x = (rnd() - .5) * 3200, z = (rnd() - .5) * 3200, s = .9 + rnd() * .9;
     if (!free(x, z)) continue;

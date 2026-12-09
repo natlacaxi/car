@@ -70,3 +70,36 @@ export async function loadFoliage() {
   if (n) n.wrapS = n.wrapT = THREE.ClampToEdgeWrapping;
   return { map: a, normalMap: n };
 }
+
+/* ---------- v27 : arbres et voitures (textures partagées : une seule copie en mémoire graphique pour tout le jeu) ---------- */
+const SMALL = LOW ? '512' : '1k';                  // écorce, feuillage, peinture, pneus : 1k maximum
+const shared = new Map();
+function loadShared(file, srgb, rx, ry) {
+  const k = `${file}@${rx}x${ry}`;
+  if (!shared.has(k)) shared.set(k, load(file, srgb, { repeat: new THREE.Vector2(rx, ry), offset: new THREE.Vector2() }));
+  return shared.get(k);
+}
+
+/** Ajoute des textures à une matière existante (une seule fois par matière). La couleur d'origine reste la teinte de base. */
+async function applyShared(material, set, { repeat = [1, 1], normal = 1, ao = 0, rough = null, metal = null } = {}) {
+  if (!material || material.userData.tex27) return;
+  material.userData.tex27 = set;
+  const [a, n, o] = await Promise.all([
+    loadShared(`${set}_albedo_${SMALL}.jpg`, true, repeat[0], repeat[1]),
+    normal ? loadShared(`${set}_normal_${SMALL}.jpg`, false, repeat[0], repeat[1]) : null,
+    ao || rough !== null || metal !== null ? loadShared(`${set}_orm_${SMALL}.jpg`, false, repeat[0], repeat[1]) : null,
+  ]);
+  if (a) material.map = a;
+  if (n && material.normalScale) { material.normalMap = n; material.normalScale.set(normal, normal); }
+  if (o) {
+    if (ao) { material.aoMap = o; material.aoMapIntensity = ao; }
+    if (rough !== null) { material.roughnessMap = o; material.roughness = Math.min(1, material.roughness * rough); }
+    if (metal !== null) { material.metalnessMap = o; material.metalness = Math.min(1, material.metalness * metal); }
+  }
+  material.needsUpdate = true;
+}
+
+export const applyBark = m => applyShared(m, 'bark', { repeat: [2, 3], normal: 1.1, ao: .8 });                 // troncs
+export const applyLeaves = m => applyShared(m, 'leaves', { repeat: [3, 3], normal: .8 });                       // couronnes, aiguilles, palmes
+export const applyCarPaint = m => applyShared(m, 'carpaint', { repeat: [3, 3], normal: .35, rough: 1.7 });      // carrosserie métallisée
+export const applyTire = m => applyShared(m, 'tire', { repeat: [4, 1], normal: 1, ao: .7 });                     // pneus (sculptures)
