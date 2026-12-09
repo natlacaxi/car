@@ -43,7 +43,7 @@ export function buildDistricts(w, H) {
   applyWater(w.sea.material, 170).then(t => { if (t) seaTex = t; }).catch(() => {});   // normales d'eau 1k (fichier)
 
   /* ---------- Route de ceinture et avenues de liaison ---------- */
-  const asphalt = mat(0x393c43, { roughness: .85 }), yellow = mat(0xf2c53d), W = 14;
+  const asphalt = w.roadMat, yellow = mat(0xf2c53d), W = 14;
   for (const s of [-1, 1]) {
     box(asphalt, RING * 2 + W, .06, W, 0, .03, s * RING); box(asphalt, W, .06, RING * 2 + W, s * RING, .03, 0);
   }

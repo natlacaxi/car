@@ -1,5 +1,5 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v26';
+const VERSION = 'talco-city-v27';
 // Les musiques sont téléchargées avec le jeu (cache séparé qui survit aux mises à jour) : le jeu et la radio marchent hors ligne
 const MUSIC_CACHE = 'talco-music';
 const MUSIC = ['flowers', 'lunch', 'rhyno'].map(n => `https://natlacaxi.github.io/car/music-${n}.m4a`);
@@ -98,6 +98,30 @@ const TEXTURES = [
   './assets/textures/sand_normal_512.jpg',
   './assets/textures/sand_orm_1k.jpg',
   './assets/textures/sand_orm_512.jpg',
+  './assets/textures/bark_albedo_1k.jpg',
+  './assets/textures/bark_albedo_512.jpg',
+  './assets/textures/bark_normal_1k.jpg',
+  './assets/textures/bark_normal_512.jpg',
+  './assets/textures/bark_orm_1k.jpg',
+  './assets/textures/bark_orm_512.jpg',
+  './assets/textures/leaves_albedo_1k.jpg',
+  './assets/textures/leaves_albedo_512.jpg',
+  './assets/textures/leaves_normal_1k.jpg',
+  './assets/textures/leaves_normal_512.jpg',
+  './assets/textures/leaves_orm_1k.jpg',
+  './assets/textures/leaves_orm_512.jpg',
+  './assets/textures/carpaint_albedo_1k.jpg',
+  './assets/textures/carpaint_albedo_512.jpg',
+  './assets/textures/carpaint_normal_1k.jpg',
+  './assets/textures/carpaint_normal_512.jpg',
+  './assets/textures/carpaint_orm_1k.jpg',
+  './assets/textures/carpaint_orm_512.jpg',
+  './assets/textures/tire_albedo_1k.jpg',
+  './assets/textures/tire_albedo_512.jpg',
+  './assets/textures/tire_normal_1k.jpg',
+  './assets/textures/tire_normal_512.jpg',
+  './assets/textures/tire_orm_1k.jpg',
+  './assets/textures/tire_orm_512.jpg',
   './assets/textures/water_normal_1k.jpg',
   './assets/textures/water_normal_512.jpg'
 ];

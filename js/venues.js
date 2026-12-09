@@ -25,7 +25,8 @@ export function createVenues({ scene, world, save, persist, toast, sound, G, get
     box(M(0x2b2e35), w + 2, 1, d + 2, cx, h + .5, cz); box(light, w - 2, .1, d - 2, cx, h - .1, cz);
   }
   const person = (shirt, x, z, cap = 0) => { const p = new Person(scene, shirt); Object.assign(p, { x, z, cap, y: 0 }); p.animate(0, 0); return p; };
-  const road = box(M(0x393c43, { roughness: .85 }), 366, .05, 14, 517, .04, 0);
+  const roadGeo = new THREE.BoxGeometry(366, .05, 14).translate(517, .04, 0); world.roadUV(roadGeo);
+  const road = new THREE.Mesh(roadGeo, world.roadMat); road.receiveShadow = true; scene.add(road);
   for (let t = 345; t < 700; t += 8) box(M(0xf2c53d), 3.5, .06, .22, t, .06, 0);
 
   // ---- Concession ----

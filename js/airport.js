@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export function buildAirportPlus(w, { mat, canvasTexture }) {
   const AX = 1100, AZ = 250;
   const M = (c, o = {}) => mat(c, { roughness: .8, ...o });
-  const asphalt = M(0x3b3e45), dark = M(0x23262d), white = M(0xeeeeee), yellow = M(0xf2c53d), steel = M(0x9aa3ad, { metalness: .6, roughness: .35 });
+  const asphalt = w.roadMat, dark = M(0x23262d), white = M(0xeeeeee), yellow = M(0xf2c53d), steel = M(0x9aa3ad, { metalness: .6, roughness: .35 });
   const B = (m, bw, bh, bd, x, y, z, sh = true) => w.box(m, bw, bh, bd, x, y, z, sh);
   const S = (x0, x1, z0, z1, h) => w.addSolid(x0, x1, z0, z1, h);
   const glass = new THREE.MeshStandardMaterial({ color: 0x7fb4d6, roughness: .08, metalness: .8, envMapIntensity: 1.4 });
@@ -64,7 +64,7 @@ export function buildAirportPlus(w, { mat, canvasTexture }) {
 
   // Héliport : plateforme, H peint, cercle jaune, manche à air
   const hp = out.helipad;
-  B(M(0x4a4d55), 30, .1, 30, hp.x, .06, hp.z); B(yellow, 24, .12, .6, hp.x, .13, hp.z - 12, false); B(yellow, 24, .12, .6, hp.x, .13, hp.z + 12, false); B(yellow, .6, .12, 24, hp.x - 12, .13, hp.z, false); B(yellow, .6, .12, 24, hp.x + 12, .13, hp.z, false);
+  B(asphalt, 30, .1, 30, hp.x, .06, hp.z); B(yellow, 24, .12, .6, hp.x, .13, hp.z - 12, false); B(yellow, 24, .12, .6, hp.x, .13, hp.z + 12, false); B(yellow, .6, .12, 24, hp.x - 12, .13, hp.z, false); B(yellow, .6, .12, 24, hp.x + 12, .13, hp.z, false);
   B(white, 1.2, .14, 9, hp.x - 3.2, .15, hp.z, false); B(white, 1.2, .14, 9, hp.x + 3.2, .15, hp.z, false); B(white, 6.4, .14, 1.2, hp.x, .15, hp.z, false);
   for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) B(lampGreen, .5, .3, .5, hp.x + dx, .25, hp.z + dz, false);
   w.put(M(0xd2d6dc), new THREE.CylinderGeometry(.12, .12, 9, 8), hp.x + 20, 4.5, hp.z - 18, 0, true); w.put(M(0xff7a1a), new THREE.ConeGeometry(.9, 3.6, 10, 1, true).rotateZ(-Math.PI / 2), hp.x + 21.8, 8.6, hp.z - 18, 0.4, false);

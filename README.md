@@ -137,3 +137,13 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Les nouveaux éléments sont ajoutés sans modifier le tracé des routes, les parcelles ou les bâtiments.
 - Nouveau module `js/streetlife.js`, chargé par `world.js`.
 - Cache hors ligne mis à jour en `talco-city-v26`.
+
+
+## Version 27 — Textures de route, d'arbres et de voitures
+
+- **Routes partout** : toutes les routes (ceinture, avenues, autoroutes, liaisons, route plein est, ruban de la montagne, pistes et tarmac de l'aéroport, héliport, dépôt, parkings) utilisent maintenant l'asphalte PBR de la ville (mêmes textures en mémoire, grain raccordé en coordonnées monde, mouillé sous la pluie). Les marquages restent par-dessus.
+- **Arbres** : écorce (troncs et palmiers) et feuillage en relief sur tous les arbres : ville, forêts, pins, chênes, village, palmiers.
+- **Voitures** : peinture métallisée à paillettes sur toutes les carrosseries (toits noirs compris) et pneus à sculptures.
+- Nouvelles textures `bark`, `leaves`, `carpaint`, `tire` (1k et 512) générées par `tools/bake_extra_textures.py`.
+- Le moteur, les missions et le tracé de la ville ne sont pas modifiés.
+- Cache hors ligne mis à jour en `talco-city-v27`.

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
-import { applyPBR, applyFacadePBR, loadFoliage } from './pbr.js';
+import { applyPBR, applyFacadePBR, loadFoliage, applyBark, applyLeaves } from './pbr.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
 import { buildCivic, buildGarage, buildHouses } from './civic.js';
@@ -170,9 +170,34 @@ export class World {
     if (geo.index) geo = geo.toNonIndexed();
     if (ry) geo.rotateY(ry);
     geo.translate(x, y, z);
+    if (material.userData.roadUV) this.roadUV(geo);
     const k = material.uuid + shadow;
     if (!this.batches.has(k)) this.batches.set(k, { material, shadow, list: [] });
     this.batches.get(k).list.push(geo);
+  }
+  // Routes partout : même matière (asphalte PBR de la ville) sur toutes les routes, avec UV en coordonnées du monde
+  // pour que le grain se raccorde (une dalle d'asphalte = 16 m, comme dans la ville).
+  roadUV(geo) {
+    const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv, S = this.roadSize;
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      if (ay >= ax && ay >= az) uv.setXY(i, p.getX(i) / S + .5, .5 - p.getZ(i) / S);
+      else if (ax >= az) uv.setXY(i, p.getZ(i) / S + .5, p.getY(i) / S);
+      else uv.setXY(i, p.getX(i) / S + .5, p.getY(i) / S);
+    }
+    uv.needsUpdate = true;
+  }
+  // Variante de la matière route (ex. ruban de montagne en double face) : partage les mêmes textures
+  roadVariant(extra = {}) {
+    const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: .05, ...extra });
+    m.userData.roadUV = this.roadSize; this.roadVariants.push(m); this.syncRoad(); return m;
+  }
+  syncRoad() {
+    const r = this.roadMat;
+    for (const m of this.roadVariants) {
+      m.map = r.map; m.normalMap = r.normalMap; m.aoMap = r.aoMap; m.roughnessMap = r.roughnessMap;
+      m.normalScale.copy(r.normalScale); m.needsUpdate = true;
+    }
   }
   box(material, w, h, d, x, y, z, shadow = false) { this.put(material, new THREE.BoxGeometry(w, h, d), x, y, z, 0, shadow); }
   flush() {
@@ -197,7 +222,8 @@ export class World {
     const size = HALF * CELL * 2 + ROAD + 20;
     const asphalt = canvasTexture(256, (g, s) => grain(g, s, '#393c43', .09, 5000), size / 20);
     this.roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: .85, metalness: .05 });
-    applyPBR(this.roadMat, 'asphalt', { repeat: size / 16, normal: 1.1, rough: 1 }).catch(() => {});
+    this.roadSize = size; this.roadVariants = []; this.roadMat.userData.roadUV = size;
+    applyPBR(this.roadMat, 'asphalt', { repeat: size / 16, normal: 1.1, rough: 1 }).then(() => this.syncRoad()).catch(() => {});
     const road = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this.roadMat);
     road.receiveShadow = true; this.scene.add(road);
     const sandMap = canvasTexture(256, (g, s) => grain(g, s, '#dcc794', .15, 5000), 60);
@@ -338,7 +364,7 @@ export class World {
       } else if ((i === -3 && k === 0) || (i === -3 && k === 1) || (i === 3 && k === 0) || (i === 3 && k === -1) || (i === -2 && k === 1)) {
         const hs = buildHouses(this, { mat }, cx, cz); (this.houses ||= []).push(...hs.houses); (this.homeStaff ||= []).push(...hs.staff);
       } else if (i === 0 && k === 1) {
-        this.depot = { x: cx, z: cz }; this.box(mat(0x4a4d55), inner - 4, .06, inner - 4, cx, .23, cz);
+        this.depot = { x: cx, z: cz }; this.box(this.roadMat, inner - 4, .06, inner - 4, cx, .23, cz);
         for (let t = -18; t <= 18; t += 9) this.box(white, .2, .04, 14, cx + t, .28, cz - 4);
         this.box(mat(0x1d4ed8), 14, 4, .4, cx, 2.2, cz + 24, true);
       } else if ((i === -2 && k === 0) || (i === -1 && k === -2)) {
@@ -375,10 +401,12 @@ export class World {
       list.forEach((v, i) => { o.scale.setScalar(1); o.rotation.set(0, 0, 0); place(o, v); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
       m.castShadow = shadow; m.receiveShadow = true; this.scene.add(m); return m;
     };
-    const mTrunk = instance(new THREE.CylinderGeometry(.22, .36, 4, 8).translate(0, 2, 0), mat(0x6b4a2f), trunks, (o, [x, z]) => o.position.set(x, 0, z));
+    const trunkMat = mat(0x6b4a2f); applyBark(trunkMat).catch(() => {});
+    const mTrunk = instance(new THREE.CylinderGeometry(.22, .36, 4, 8).translate(0, 2, 0), trunkMat, trunks, (o, [x, z]) => o.position.set(x, 0, z));
     const balls = [[0, 0, 0, 1.9], [1.3, -.4, .4, 1.3], [-1.2, -.2, -.5, 1.4], [.2, 1.2, -.3, 1.3], [-.3, -.3, 1.2, 1.2]]
       .map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, LOW ? 0 : 1).translate(x, y + 5.2, z));
-    const mCrown = instance(mergeGeometries(balls), mat(0x3c7d34, { flatShading: true, roughness: 1 }), crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
+    const crownMat = mat(0x3c7d34, { flatShading: true, roughness: 1 }); applyLeaves(crownMat).catch(() => {});
+    const mCrown = instance(mergeGeometries(balls), crownMat, crowns, (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; });
     // Feuillage détaillé : amas de feuilles (cartes à découpe alpha, normales courbées en sphère) + léger balancement au vent
     loadFoliage().then(({ map, normalMap }) => {
       if (!map) return;
@@ -428,8 +456,9 @@ export class World {
       g.computeVertexNormals(); g.rotateY(i * .698); g.translate(.9, 7.8, 0); fronds.push(g);
     }
     const place = (o, [x, z, s, r]) => { o.position.set(x, 0, z); o.scale.set(s, s, s); o.rotation.y = r; };
-    const mPalmT = instance(mergeGeometries(trunk), mat(0x8a6a45), palms, place);
-    const mPalmF = instance(mergeGeometries(fronds), mat(0x2f9150, { side: THREE.DoubleSide }), palms, place);
+    const palmTMat = mat(0x8a6a45), palmFMat = mat(0x2f9150, { side: THREE.DoubleSide }); applyBark(palmTMat).catch(() => {}); applyLeaves(palmFMat).catch(() => {});
+    const mPalmT = instance(mergeGeometries(trunk), palmTMat, palms, place);
+    const mPalmF = instance(mergeGeometries(fronds), palmFMat, palms, place);
     const mPole = instance(new THREE.CylinderGeometry(.11, .18, 6.4, 8).translate(0, 3.2, 0), mat(0x2b2e35, { metalness: .5 }), poles, (o, [x, z]) => o.position.set(x, 0, z), false);
     const mArm = instance(new THREE.BoxGeometry(1.4, .14, .14).translate(0, 6.3, 0), mat(0x2b2e35, { metalness: .5 }), arms, (o, [x, z]) => o.position.set(x, 0, z), false);
     this.lampMat = new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc35b, emissiveIntensity: 0 });
@@ -559,7 +588,7 @@ export class World {
     this.stars.material.opacity = Math.max(0, 1 - day * 2.2) * (this.rain ? 0 : 1); this.stars.position.set(focus.x, 0, focus.z);
     this.drops.visible = this.rain;
     if (this.rain) this.drops.position.set(focus.x, -((performance.now() / 25) % 20), focus.z);
-    this.roadMat.roughness = this.rain ? .18 : .85; this.roadMat.metalness = this.rain ? .45 : .05;
+    for (const m of [this.roadMat, ...this.roadVariants]) { m.roughness = this.rain ? .18 : .85; m.metalness = this.rain ? .45 : .05; }
     this.sea.position.y = -.6 + Math.sin(performance.now() / 900) * .12;
     // Les reflets sont recalculés seulement quand la lumière change nettement
     // (calcul coûteux : toutes les 2 à 4 heures de jeu au lieu d'à chaque demi-heure)

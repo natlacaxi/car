@@ -2,11 +2,11 @@
 import * as THREE from '../vendor/three.module.js';
 import { Car } from './entities.js';
 import { LOW } from './quality.js';
-import { applyPBR } from './pbr.js';
+import { applyPBR, applyBark, applyLeaves } from './pbr.js';
 
 export function buildCountry2(w, { mat, rnd }) {
   const out = { landmarks: [] }, S = w.scene, rr = (a, b) => a + rnd() * (b - a), roads = (w.countryRoads ||= []), PI = Math.PI;
-  const asphalt = mat(0x393c43, { roughness: .85 }), yellow = mat(0xf2c53d), white = mat(0xdedede), dark = mat(0x2b2e35, { metalness: .5 }), metal = mat(0x9aa0a8, { metalness: .6, roughness: .4 });
+  const asphalt = w.roadMat, yellow = mat(0xf2c53d), white = mat(0xdedede), dark = mat(0x2b2e35, { metalness: .5 }), metal = mat(0x9aa0a8, { metalness: .6, roughness: .4 });
   const lampM = new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc35b, emissiveIntensity: 1.2 });
   const B = (m, sx, sy, sz, x, y, z, ry = 0, sh = false) => w.put(m, new THREE.BoxGeometry(sx, sy, sz), x, y, z, ry, sh);
   const C = (m, rt, rb, h, x, y, z, seg = 8, sh = false) => w.put(m, new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, 0, sh);
@@ -124,6 +124,8 @@ export function buildCountry2(w, { mat, rnd }) {
   }
   // ---------- Arbres (pins et feuillus) ----------
   const trunkM = mat(0x6b4a2f), pineM = [mat(0x24602a, { flatShading: true }), mat(0x2d7433, { flatShading: true })], oakM = [mat(0x3c7d34, { flatShading: true }), mat(0x5a9a43, { flatShading: true })];
+  for (const m of [trunkM]) applyBark(m).catch(() => {});
+  for (const m of [...pineM, ...oakM]) applyLeaves(m).catch(() => {});
   const tree = (x, y, z, pine) => {
     const s = rr(.9, 1.8); C(trunkM, .3 * s, .42 * s, 3.5 * s, x, y + 1.7 * s, z, 6);
     if (pine) { w.put(pineM[0], new THREE.ConeGeometry(2.5 * s, 6.5 * s, 7), x, y + 5.5 * s, z, rnd() * 6, true); w.put(pineM[1], new THREE.ConeGeometry(1.8 * s, 5 * s, 7), x, y + 8.8 * s, z, rnd() * 6, true); }
@@ -173,9 +175,9 @@ export function buildCountry2(w, { mat, rnd }) {
         let tx = x2 - x0, tz = z2 - z0; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const nx = -tz * half, nz = tx * half, y = hAt(x, z) + dy;
         P.push(x + nx, y, z + nz, x - nx, y, z - nz); UV.push(0, i, 1, i); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals(); if (m.userData.roadUV) w.roadUV(g);
       const me = new THREE.Mesh(g, m); me.receiveShadow = true; S.add(me); };
-    ribbon(6.5, .16, new THREE.MeshStandardMaterial({ color: 0x393c43, roughness: .85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    ribbon(6.5, .16, w.roadVariant({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     ribbon(.15, .2, new THREE.MeshBasicMaterial({ color: 0xf2c53d, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }));
     for (let i = 0; i < n; i += 12) { const a = roadPos(i / n), b = roadPos(Math.min(1, (i + 12) / n)); roads.push([a[0], a[1], b[0], b[1], 11]); } }
   for (let n = 0; n < (LOW ? 220 : 520); n++) {
@@ -267,7 +269,7 @@ export function buildCountry2(w, { mat, rnd }) {
   }
 
   // ---------- Bord de mer : palmiers et parasols ----------
-  const leafM = mat(0x2f8f3a, { flatShading: true }), palmT = mat(0x8b6b45);
+  const leafM = mat(0x2f8f3a, { flatShading: true }), palmT = mat(0x8b6b45); applyLeaves(leafM).catch(() => {}); applyBark(palmT).catch(() => {});
   for (let i = -13; i <= 12; i++) {
     const x = i * 28 + rr(-6, 6), z = rr(358, 372); C(palmT, .22, .38, 7.5, x, 3.75, z, 6, true); so(x, z, .5, 7);
     for (let k = 0; k < 6; k++) { const g = new THREE.BoxGeometry(5.6, .1, 1.3); g.translate(2.8, 0, 0); g.rotateZ(-.4); w.put(leafM, g, x, 7.5, z, k * 1.05 + rnd(), true); }
