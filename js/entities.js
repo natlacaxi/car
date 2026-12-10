@@ -4,7 +4,7 @@ import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { mat, node, rnd, HALF } from './world.js';
 import { rampAt } from './stunts.js';
 import { LOW } from './quality.js';
-import { applyCarPaint, applyTire } from './pbr.js';
+import { applyCarPaint, applyTire, applyCloth } from './pbr.js';
 import { CUSTOM, makeExtras } from './vehicles27.js';
 
 // max : m/s · acc : m/s² · grip : accélération latérale maximale · drift : tendance à glisser
@@ -27,6 +27,16 @@ export const MODELS = {
   camion:   { nom: 'Camion', color: 0x2563eb, max: 32, acc: 6, grip: 17, drift: .05, w: 2.5, l: 8.4, cab: [4.1, -1.8, 3.5, -1.6, 2.9] },
   moto:     { nom: 'Moto', color: 0xdc2626, max: 60, acc: 15, grip: 34, drift: .3, w: .9, l: 2.3, cab: [.5, -.9, .2, -.5, 1.3] },
   police:   { nom: 'Police', color: 0xf1f5f9, max: 50, acc: 12, grip: 28, drift: .2, w: 2.15, l: 4.6, cab: [.85, -1.4, .3, -.95, 1.76] },
+  compacte: { nom: 'Compacte', prix: 950, color: 0x0d9488, max: 40, acc: 8.5, grip: 25, drift: .08, w: 1.9, l: 3.75, cab: [.95, -1.35, .25, -1.1, 1.65] },
+  berline: { nom: 'Berline', prix: 1800, color: 0x334155, max: 48, acc: 10, grip: 27, drift: .12, w: 2.05, l: 4.8, cab: [1.05, -1.85, .3, -1.45, 1.82] },
+  crossover: { nom: 'Crossover', prix: 2400, color: 0x64748b, max: 45, acc: 10, grip: 25, drift: .1, w: 2.15, l: 4.55, cab: [1.1, -1.8, .45, -1.5, 2.0] },
+  quatre4: { nom: '4x4', prix: 3200, color: 0x365314, max: 43, acc: 10, grip: 23, drift: .12, w: 2.3, l: 4.9, cab: [1.25, -1.9, .65, -1.55, 2.15] },
+  coupe: { nom: 'Coupé', prix: 3900, color: 0x7c2d12, max: 58, acc: 14, grip: 31, drift: .32, w: 2.05, l: 4.35, cab: [.55, -1.5, -.05, -1.05, 1.62] },
+  cabriolet: { nom: 'Cabriolet', prix: 4600, color: 0x0f766e, max: 54, acc: 12, grip: 29, drift: .22, w: 2.1, l: 4.4, cab: [.65, -1.45, .05, -1.0, 1.58] },
+  luxe: { nom: 'Berline de luxe', prix: 6200, color: 0x111827, max: 56, acc: 12, grip: 30, drift: .12, w: 2.2, l: 5.15, cab: [1.15, -2.0, .35, -1.65, 1.95] },
+  break: { nom: 'Break', prix: 2100, color: 0x475569, max: 46, acc: 10, grip: 26, drift: .1, w: 2.05, l: 4.95, cab: [1.1, -2.0, .4, -1.8, 1.9] },
+  monospace: { nom: 'Monospace', prix: 2600, color: 0x9333ea, max: 42, acc: 9, grip: 24, drift: .08, w: 2.15, l: 4.8, cab: [1.55, -2.05, .95, -1.85, 2.15] },
+  sportive2: { nom: 'Sportive GT-R', prix: 7200, color: 0xdc2626, max: 70, acc: 16, grip: 36, drift: .38, w: 2.2, l: 4.65, cab: [.35, -1.55, -.25, -.95, 1.48] },
 };
 
 /* ---------- Carrosseries : un profil dessiné de côté puis extrudé en largeur ---------- */
@@ -184,6 +194,21 @@ export class Car {
       pivot.position.set(wx, wyy, wz); if (ws !== 1) pivot.scale.setScalar(ws); this.group.add(pivot); pivot.add(wheel);
       const t = new THREE.Mesh(tireGeo, getTireMat()); t.castShadow = true; wheel.add(t);
       wheel.add(new THREE.Mesh(rimGeo, mat(type === 'bolide' ? 0xd6b25e : 0xc7ced8, { metalness: .95, roughness: .25 })));
+      // Frein à disque et boulons de jante : petits éléments réels, partagés entre les véhicules.
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(.255, .255, .035, LOW ? 16 : 28), mat(0x737b84, { metalness: .92, roughness: .34 }));
+      disc.rotation.z = Math.PI / 2; disc.position.x = .205; wheel.add(disc);
+      // v34 : étrier de frein coloré et liseré de flanc sur chaque roue.
+      const caliperMat = mat(type === 'sport' || type === 'bolide' ? 0xc52c35 : 0x343b43, { metalness: .52, roughness: .38 });
+      const caliper = new THREE.Mesh(new THREE.BoxGeometry(.09,.22,.14),caliperMat);
+      caliper.position.set(.235,.08,.19); wheel.add(caliper);
+      const sidewall = new THREE.Mesh(new THREE.TorusGeometry(.355,.012,5,24),mat(0x303238,{roughness:.92}));
+      sidewall.rotation.y=Math.PI/2; sidewall.position.x=.245; wheel.add(sidewall);
+      const boltMat = mat(0xd9dee5, { metalness: .95, roughness: .22 });
+      for (let bi = 0; bi < 5; bi++) {
+        const a = bi * Math.PI * 2 / 5;
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(.025, 7, 6), boltMat);
+        bolt.position.set(.235, Math.sin(a) * .19, Math.cos(a) * .19); wheel.add(bolt);
+      }
       this.wheels.push(wheel); if (wz > 0 && !(g.wheels && wz < g.wz - .5)) this.fronts.push(pivot);
     }
     this.flames = new THREE.Group(); this.flames.visible = false; this.body.add(this.flames);
@@ -423,6 +448,8 @@ export class Person {
     const skin = mat(look.skin ?? [0xf1c7a3, 0xd9a173, 0xa96f47, 0x6f4630][Math.floor(rnd() * 4)], { roughness: .7 });
     const hair = mat(look.hair ?? [0x1c120c, 0x4a2f1b, 0xb98a4a, 0x111111][Math.floor(rnd() * 4)]);
     const top = mat(shirt), legs = mat(pants), shoe = mat(0x15161a);
+    // v35 : trame textile PBR partagée, chargée en arrière-plan sans bloquer la scène.
+    applyCloth(top); applyCloth(legs);
     const groups = new Map();
     const part = (parent, geo, material, x, y, z) => {
       const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
@@ -432,9 +459,47 @@ export class Person {
     part(this.rig, capsule(.22, .08), legs, 0, .98, 0).scale.set(1.05, 1, .75);
     part(this.rig, capsule(.08, .08), skin, 0, 1.75, 0);
     part(this.rig, headGeo, skin, 0, 1.98, 0);
+    // Visage plus lisible : oreilles, nez, yeux et sourcils en géométrie 3D (pas de texture plaquée).
+    const eyeWhite = mat(0xf4eee7, { roughness: .32 }), iris = mat(look.eyes ?? 0x4b6b70, { roughness: .28 }), brow = mat(look.hair ?? 0x24170f);
+    for (const side of [-1, 1]) {
+      part(this.rig, new THREE.SphereGeometry(.052, 10, 8), skin, side * .205, 1.98, 0);
+      part(this.rig, new THREE.SphereGeometry(.043, 12, 10), eyeWhite, side * .092, 2.015, .174);
+      part(this.rig, new THREE.SphereGeometry(.022, 10, 8), iris, side * .09, 2.014, .211);
+      part(this.rig, new THREE.SphereGeometry(.012, 8, 6), mat(0x171719), side * .09, 2.014, .229);
+      const browMesh = part(this.rig, new THREE.BoxGeometry(.105, .022, .035), brow, side * .095, 2.09, .17); browMesh.rotation.z = side * -.08;
+    }
+    part(this.rig, new THREE.SphereGeometry(.045, 10, 8), skin, 0, 1.965, .205);
     part(this.rig, hairGeo, hair, 0, 2.0, -.015).rotation.x = -.3;
-    if (look.longHair) part(this.rig, capsule(.14, .3), hair, 0, 1.82, -.15).scale.set(1.4, 1, .6);
-    for (const s of [-1, 1]) part(this.rig, capsule(.025, 0), shoe, s * .075, 2, .205);
+    // Mèches latérales et arrière pour donner du volume à la coiffure.
+    if (look.longHair) {
+      part(this.rig, capsule(.14, .3), hair, 0, 1.82, -.15).scale.set(1.4, 1, .6);
+      for (const side of [-1, 1]) part(this.rig, capsule(.065, .27), hair, side * .19, 1.79, -.025).rotation.z = side * -.08;
+    } else {
+      for (let i = -1; i <= 1; i++) part(this.rig, new THREE.SphereGeometry(.075, 9, 7), hair, i * .105, 2.105, .015);
+    }
+    // Détails de tenue v33 : poche poitrine, coutures, boutons et boucle de ceinture.
+    const seam = mat(0x252a31, { roughness: .88 });
+    const buckle = mat(0xb9a16a, { metalness: .72, roughness: .28 });
+    part(this.rig, new THREE.BoxGeometry(.115,.13,.025), seam, .145, 1.43, .185);
+    part(this.rig, new THREE.BoxGeometry(.13,.018,.03), seam, .145, 1.505, .19);
+    for (let k=0;k<3;k++) part(this.rig, new THREE.SphereGeometry(.012,7,6), buckle, 0, 1.52-k*.075, .205);
+    part(this.rig, new THREE.BoxGeometry(.09,.065,.035), buckle, 0, 1.08, .19);
+    // Col en V et bandes de manche pour casser l'aspect géométrique trop uniforme.
+    const trim = mat(look.trim ?? 0xd8d4c8, { roughness: .72 });
+    const collarA = part(this.rig,new THREE.BoxGeometry(.075,.16,.035),trim,-.055,1.64,.145); collarA.rotation.z=-.28;
+    const collarB = part(this.rig,new THREE.BoxGeometry(.075,.16,.035),trim,.055,1.64,.145); collarB.rotation.z=.28;
+    for(const side of [-1,1]){
+      const stripe=part(this.rig,new THREE.TorusGeometry(.091,.012,5,12),trim,side*.38,1.43,0);
+      stripe.rotation.y=Math.PI/2;
+    }
+    for (const side of [-1,1]) {
+      const cuff=part(this.rig, new THREE.TorusGeometry(.082,.012,5,12), seam, side*.39, 1.38, 0);
+      cuff.rotation.y=Math.PI/2;
+    }
+    // Col, poignets et ceinture : détails séparés pour éviter l'effet de mannequin monobloc.
+    part(this.rig, new THREE.CylinderGeometry(.105, .12, .09, 12), top, 0, 1.69, 0);
+    part(this.rig, new THREE.BoxGeometry(.43, .055, .19), legs, 0, 1.08, 0);
+    for (const s of [-1, 1]) part(this.rig, new THREE.SphereGeometry(.045, 8, 6), shoe, s * .075, 2, .205);
     const limb = (x, y, upper, lower, r, len, foot) => {
       const a = new THREE.Group(); a.position.set(x, y, 0); this.rig.add(a);
       part(a, capsule(r, len), upper, 0, -len / 2 - .04, 0);

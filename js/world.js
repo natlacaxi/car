@@ -1,7 +1,7 @@
 // Génération de la ville, collisions, ciel, cycle jour/nuit et météo
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
-import { LOW } from './quality.js';
+import { LOW, ULTRA } from './quality.js';
 import { applyPBR, applyFacadePBR, loadFoliage, applyBark, applyLeaves } from './pbr.js';
 import { buildDistricts } from './districts.js';
 import { buildBank } from './bank.js';
@@ -9,7 +9,9 @@ import { buildCivic, buildGarage, buildHouses } from './civic.js';
 import { buildAirportPlus } from './airport.js';
 import { buildCountry } from './extras.js';
 import { buildCountry2 } from './country.js';
+import { buildEnvironment } from './environment.js';
 import { buildStreetLife } from './streetlife.js';
+import { buildContinents } from './continents.js';
 
 export const CELL = 64, HALF = 4, ROAD = 14, EDGE = HALF * CELL + 12, LIMIT = 410;
 export const node = i => i * CELL;
@@ -72,8 +74,8 @@ export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
     this.solids = new Map();      // obstacles rangés par bloc
-    this.blocks = []; this.limit = 1600; this.tickers = []; this.countryRoads = []; this.lakes = []; this.rails = []; this.heightAt = () => 0; this.trainHit = () => false;             // rectangles de trottoir, pour les passants
-    this.time = 10; this.rain = false;
+    this.blocks = []; this.limit = 1550; this.tickers = []; this.countryRoads = []; this.lakes = []; this.rails = []; this.heightAt = () => 0; this.trainHit = () => false;             // rectangles de trottoir, pour les passants
+    this.time = 10; this.rain = false; this.weather = 'clear'; this.stormClock = 0; this.lightning = 0; this.thunderPulse = false; this.weatherBlend = 0;
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
     this.buildSignals();
@@ -226,6 +228,31 @@ export class World {
     applyPBR(this.roadMat, 'asphalt', { repeat: size / 16, normal: 1.1, rough: 1 }).then(() => this.syncRoad()).catch(() => {});
     const road = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this.roadMat);
     road.receiveShadow = true; this.scene.add(road);
+
+    // v36 : flaques de pluie procédurales, instanciées pour conserver un seul draw call.
+    const puddleCount = LOW ? 36 : ULTRA ? 150 : 90;
+    const puddleGeo = new THREE.CircleGeometry(1, ULTRA ? 20 : 12);
+    const puddleMat = new THREE.MeshPhysicalMaterial({
+      color: 0x8298a8, roughness: .12, metalness: .32, clearcoat: .9,
+      clearcoatRoughness: .08, transparent: true, opacity: 0, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2
+    });
+    this.puddleMat = puddleMat;
+    this.puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, puddleCount);
+    this.puddles.frustumCulled = false;
+    const puddleDummy = new THREE.Object3D();
+    for (let i = 0; i < puddleCount; i++) {
+      const x = (rnd() - .5) * size * .92, z = (rnd() - .5) * size * .92;
+      const scaleX = 1.4 + rnd() * (ULTRA ? 5.2 : 3.2);
+      const scaleZ = .35 + rnd() * 1.25;
+      puddleDummy.position.set(x, .035 + i * .00002, z);
+      puddleDummy.rotation.set(-Math.PI / 2, 0, rnd() * Math.PI);
+      puddleDummy.scale.set(scaleX, scaleZ, 1);
+      puddleDummy.updateMatrix(); this.puddles.setMatrixAt(i, puddleDummy.matrix);
+    }
+    this.puddles.instanceMatrix.needsUpdate = true;
+    this.puddles.visible = false; this.scene.add(this.puddles);
+
     const sandMap = canvasTexture(256, (g, s) => grain(g, s, '#dcc794', .15, 5000), 60);
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(size + 90, size + 90).rotateX(-Math.PI / 2), (this.sandMat = new THREE.MeshStandardMaterial({ map: sandMap })));
     applyPBR(this.sandMat, 'sand', { repeat: 60, normal: .8 }).catch(() => {});
@@ -392,9 +419,11 @@ export class World {
     this.extra = buildDistricts(this, { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings });
     buildCountry(this, { mat, rnd, node });
     const c2 = buildCountry2(this, { mat, rnd });
+    this.continents = buildContinents(this, { mat, rnd });
+    this.environment = buildEnvironment(this, { mat, rnd });
     { const base = this.heightAt;   // les parkings à étages ajoutent leurs planchers au relief
       this.heightAt = (x, z, y = 0) => { for (const g of this.garages || []) { const h = g.heightAt(x, z, y); if (h !== null) return h; } return base(x, z); }; }
-    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z }, ...(this.civic || []).map(c => ({ name: c.name, x: c.pos.x, z: c.pos.z })), { name: 'Dépôt bus & camions', x: this.depot.x, z: this.depot.z }, ...(this.garages || []).map(g => ({ name: g.name, x: g.pos.x, z: g.pos.z })), ...c2.landmarks);
+    this.landmarks = this.extra.landmarks; this.landmarks.push({ name: 'Banque', x: this.bank.pos.x, z: this.bank.pos.z }, ...(this.civic || []).map(c => ({ name: c.name, x: c.pos.x, z: c.pos.z })), { name: 'Dépôt bus & camions', x: this.depot.x, z: this.depot.z }, ...(this.garages || []).map(g => ({ name: g.name, x: g.pos.x, z: g.pos.z })), ...c2.landmarks, ...this.continents.landmarks);
 
     const instance = (geo, material, list, place, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
@@ -515,7 +544,7 @@ export class World {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < ${LOW ? 3 : 5}; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < ${LOW ? 3 : ULTRA ? 7 : 5}; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
         void main(){ vec3 d = normalize(v); float h = max(d.y, 0.0);
           vec3 c = mix(horizon, top, pow(h, 0.55)); float s = max(dot(d, sunDir), 0.0);
           c += sunColor * (pow(s, 800.0) * 4.0 + pow(s, 12.0) * 0.28);
@@ -532,7 +561,7 @@ export class World {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(50, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a4640 })); floor.position.y = -2; this.envScene.add(floor);
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     // Montagnes à l'horizon
-    const ridge = new THREE.CylinderGeometry(560, 560, 1, 160, 1, true), rp0 = ridge.attributes.position;
+    const ridge = new THREE.CylinderGeometry(560, 560, 1, ULTRA ? 256 : 160, 1, true), rp0 = ridge.attributes.position;
     for (let i = 0; i < rp0.count; i++) {
       const a = Math.atan2(rp0.getZ(i), rp0.getX(i));
       rp0.setY(i, rp0.getY(i) > 0 ? 38 + Math.sin(a * 7) * 16 + Math.sin(a * 17 + 2) * 9 + Math.sin(a * 41) * 4 : -5);
@@ -544,17 +573,31 @@ export class World {
     Object.assign(this.sun.shadow.camera, { left: -65, right: 65, top: 65, bottom: -65, near: 1, far: 320 });
     s.add(this.hemi, this.sun, this.sun.target);
     const pos = [];
-    for (let i = 0; i < 700; i++) { const a = rnd() * 6.283, e = .15 + rnd() * 1.3; pos.push(Math.cos(a) * Math.cos(e) * 550, Math.sin(e) * 550, Math.sin(a) * Math.cos(e) * 550); }
+    for (let i = 0; i < (ULTRA ? 1500 : 700); i++) { const a = rnd() * 6.283, e = .15 + rnd() * 1.3; pos.push(Math.cos(a) * Math.cos(e) * 550, Math.sin(e) * 550, Math.sin(a) * Math.cos(e) * 550); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false }));
     s.add(this.stars);
     const rp = [];
-    for (let i = 0; i < 1200; i++) { const x = (rnd() - .5) * 90, y = rnd() * 40, z = (rnd() - .5) * 90; rp.push(x, y, z, x, y - 1.1, z); }
+    for (let i = 0; i < (ULTRA ? 2600 : 1200); i++) { const x = (rnd() - .5) * 90, y = rnd() * 40, z = (rnd() - .5) * 90; rp.push(x, y, z, x, y - 1.1, z); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
-    this.drops = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xaecbe8, transparent: true, opacity: .45 }));
+    this.rainGeometry = rg; this.drops = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xaecbe8, transparent: true, opacity: ULTRA ? .58 : .45 }));
     this.drops.visible = false; s.add(this.drops);
+    // Éclair volumétrique simulé par une lumière ponctuelle et un flash global.
+    this.lightningLight = new THREE.PointLight(0xc9dcff, 0, 420, 1.35);
+    this.lightningLight.position.set(0, 95, 0); s.add(this.lightningLight);
+    this.flash = 0; this.nextLightning = 7 + rnd() * 12;
+    this.rainSeed = new Float32Array(rp); this.rainVelocity = new Float32Array(rp.length / 3);
+    for (let i = 0; i < this.rainVelocity.length; i++) this.rainVelocity[i] = 24 + rnd() * 22;
+    this.rainGeometry.setAttribute('position', new THREE.BufferAttribute(this.rainSeed.slice(), 3));
+  }
+  setWeather(kind = 'clear') {
+    this.weather = ['clear', 'rain', 'storm'].includes(kind) ? kind : 'clear';
+    this.rain = this.weather !== 'clear';
+    if (this.weather === 'storm') this.nextLightning = 3 + rnd() * 7;
   }
   update(dt, focus) {
+    this.thunderPulse = false;
+    this.weatherBlend = THREE.MathUtils.damp(this.weatherBlend, this.rain ? 1 : 0, 1.8, dt);
     this.time = (this.time + dt / 25) % 24;
     const day = Math.max(0, Math.min(1, Math.sin((this.time - 6) / 12 * Math.PI) * 1.8 + .12));
     const dusk = Math.max(0, 1 - Math.min(Math.abs(this.time - 6.5), Math.abs(this.time - 18)) / 1.8);
@@ -568,13 +611,13 @@ export class World {
     this.scene.fog.color.copy(u.horizon.value);
     this.scene.fog.far = LOW ? (this.rain ? 180 : 300) : (this.rain ? 260 : 520); this.scene.fog.near = this.rain ? 40 : LOW ? 90 : 140;
     this.dome.position.set(focus.x, 0, focus.z);
-    u.drift.value = (u.drift.value + dt * .006) % 100; u.cover.value = this.rain ? .85 : .5;
+    u.drift.value = (u.drift.value + dt * .006) % 100; u.cover.value = this.weather === 'storm' ? .97 : this.rain ? .85 : .5;
     u.cloud.value.set(0x20264a).lerp(new THREE.Color(0xffffff), day).lerp(new THREE.Color(0xffa07a), dusk * .7);
-    if (this.rain) u.cloud.value.multiplyScalar(.45);
+    if (this.rain) u.cloud.value.multiplyScalar(this.weather === 'storm' ? .22 : .45);
     this.ridge.position.set(focus.x, 0, focus.z); this.ridge.material.color.copy(u.horizon.value).multiply(new THREE.Color(0x8091b0));
     this.signals(dt); for (const f of this.tickers) f(dt);
-    this.hemi.intensity = .65 + day * .4;
-    this.sun.intensity = (.6 + day * 2.15) * (this.rain ? .35 : 1);
+    this.hemi.intensity = (.65 + day * .4) * (this.weather === 'storm' ? .48 : 1);
+    this.sun.intensity = (.6 + day * 2.15) * (this.weather === 'storm' ? .12 : this.rain ? .35 : 1);
     this.sun.color.set(day < .2 ? 0x8fa8ff : 0xfff4e0).lerp(new THREE.Color(0xff9a50), dusk);
     const el = Math.max(.35, Math.sin(angle));
     this.sun.position.set(focus.x + Math.cos(angle) * 80, el * 120, focus.z + 45); this.sun.target.position.set(focus.x, 0, focus.z);
@@ -587,7 +630,37 @@ export class World {
     this.extra.update(dt, night, focus); this.bank.update(dt);
     this.stars.material.opacity = Math.max(0, 1 - day * 2.2) * (this.rain ? 0 : 1); this.stars.position.set(focus.x, 0, focus.z);
     this.drops.visible = this.rain;
-    if (this.rain) this.drops.position.set(focus.x, -((performance.now() / 25) % 20), focus.z);
+    // Les gouttes tombent réellement autour du joueur, avec une inclinaison due au vent.
+    if (this.rain) {
+      const pos = this.rainGeometry.attributes.position;
+      const wind = this.weather === 'storm' ? 7.5 : 2.2;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i) - wind * dt, y = pos.getY(i) - this.rainVelocity[i] * dt, z = pos.getZ(i) - wind * .28 * dt;
+        if (y < -3) { x = (rnd() - .5) * 90; y = 18 + rnd() * 28; z = (rnd() - .5) * 90; }
+        pos.setXYZ(i, x, y, z);
+      }
+      pos.needsUpdate = true; this.drops.position.set(focus.x, 0, focus.z);
+    }
+    // Orage : éclairs irréguliers, éclairage bref du décor et signal sonore transmis au moteur.
+    if (this.weather === 'storm') {
+      this.stormClock += dt; this.nextLightning -= dt;
+      if (this.nextLightning <= 0) { this.flash = .16 + rnd() * .2; this.nextLightning = 5 + rnd() * 15; this.thunderPulse = true;
+        this.lightningLight.position.set(focus.x + (rnd() - .5) * 260, 70 + rnd() * 70, focus.z + (rnd() - .5) * 260);
+      }
+    }
+    this.flash = Math.max(0, this.flash - dt * 5);
+    this.lightningLight.intensity = this.flash > 0 ? 34 * Math.min(1, this.flash * 7) : 0;
+    this.lightningLight.distance = this.weather === 'storm' ? 520 : 0;
+    if (this.flash > 0) { this.hemi.intensity += this.flash * 22; this.sun.intensity += this.flash * 8; }
+    // L'asphalte devient progressivement plus sombre et réfléchissant sous la pluie.
+    const wet = this.rain ? 1 : 0;
+    this.puddles.visible = wet > 0;
+    this.puddleMat.opacity = wet ? (ULTRA ? .58 : .42) : 0;
+    for (const m of [this.roadMat, ...this.roadVariants]) {
+      m.roughness = THREE.MathUtils.lerp(m.roughness, this.rain ? .28 : .85, Math.min(1, dt * 1.8));
+      m.metalness = THREE.MathUtils.lerp(m.metalness, this.rain ? .22 : .05, Math.min(1, dt * 1.8));
+    }
+    
     for (const m of [this.roadMat, ...this.roadVariants]) { m.roughness = this.rain ? .18 : .85; m.metalness = this.rain ? .45 : .05; }
     this.sea.position.y = -.6 + Math.sin(performance.now() / 900) * .12;
     // Les reflets sont recalculés seulement quand la lumière change nettement

@@ -1,0 +1,22 @@
+GTA TALCO — VERSION 37
+REFONTE INTERCONTINENTAL / MÉTÉO DYNAMIQUE
+
+NOUVEAUTÉS
+- Trois états météo : ciel dégagé, pluie et orage.
+- Raccourci T : fait défiler les trois états météo en jeu et dans le menu.
+- Pluie animée : gouttes qui tombent, vitesse et inclinaison renforcées pendant les orages.
+- Routes et flaques humides avec matériaux plus réfléchissants sous la pluie.
+- Ciel d'orage plus sombre, couverture nuageuse renforcée et visibilité réduite.
+- Éclairs irréguliers qui illuminent brièvement la scène.
+- Tonnerre synthétisé avec grondement grave, sans dépendance audio externe.
+- Ambiance sonore de pluie plus intense pendant les orages.
+- Les missions peuvent choisir weather: "storm" ou weather: "rain".
+
+COMMANDES
+- T : météo suivante (dégagé → pluie → orage → dégagé).
+
+QUALITÉ / PERFORMANCE
+- Les effets météo utilisent les niveaux de qualité existants.
+- Le jeu conserve son adaptation automatique de résolution.
+- Les textures et ressources déjà présentes sont conservées.
+

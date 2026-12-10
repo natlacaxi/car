@@ -1,3 +1,10 @@
+## GTA Talco V39 — corrections et sons d'effets
+Voir CHANGELOG-V39.txt. Les 3 archives forment un seul jeu : extraire dans le même dossier.
+
+## GTA Talco V32 — environnement et campagne
+
+V32 ajoute un module d’environnement rural : parcelles cultivées, rangées de cultures, clôtures, haies, rochers et lignes électriques. Les systèmes de personnages, véhicules et bâtiments sont conservés et soumis à un contrôle syntaxique.
+
 # Grand Talco Auto VI
 
 ## Version 25 — matériaux de toiture PBR
@@ -160,3 +167,14 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Les dimensions de collision et la conduite ne changent pas ; seuls les modèles sont nouveaux.
 - Nouveaux fichiers : `js/vehicles27.js`, `js/craft27.js`. Peinture métallisée plus fine (moins de relief sur les grands panneaux).
 - Cache hors ligne : `talco-city-v28`.
+
+
+---
+
+## v33 — ULTRA GRAPHICS
+- New ULTRA graphics profile (automatically selected on large touch screens when quality is set to Auto).
+- 2K world material textures where available, higher anisotropic filtering, high precision rendering.
+- Sharper 4K sun shadows on supported devices, improved shadow bias, stronger cinematic bloom and color grading.
+- Adaptive resolution now lowers render scale before disabling post-processing in ULTRA mode.
+- Select **Options → Graphismes → ULTRA – détails maximum**, then reload the game.
+- On a phone, use Auto or Élevé if ULTRA is too demanding.

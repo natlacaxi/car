@@ -29,6 +29,17 @@ export class Sound {
       const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(this.fx); s.start(); return g;
     };
     this.skid = loop(1800); this.rainGain = loop(5000);
+    this.rumble = loop(110);   // grondement des trains
+    // Moteurs d'engins (hélicoptère, avion, bateaux) : une voix commune dont le timbre change selon l'engin
+    this.craftMaster = c.createGain(); this.craftMaster.gain.value = 0; this.craftMaster.connect(this.fx);
+    const cf = c.createBiquadFilter(); cf.type = 'lowpass'; cf.frequency.value = 900; cf.connect(this.craftMaster);
+    [this.craftOsc, this.craftOscGain] = osc('sawtooth', cf);
+    const cs = c.createBufferSource(); cs.buffer = this.noise; cs.loop = true;
+    this.craftBand = c.createBiquadFilter(); this.craftBand.type = 'bandpass'; this.craftBand.frequency.value = 300;
+    this.craftNoise = c.createGain(); this.craftNoise.gain.value = 0;
+    cs.connect(this.craftBand).connect(this.craftNoise).connect(this.craftMaster); cs.start();
+    this.craftLfo = c.createOscillator(); this.craftLfo.frequency.value = 12; this.craftLfoGain = c.createGain(); this.craftLfoGain.gain.value = 0;
+    this.craftLfo.connect(this.craftLfoGain).connect(this.craftNoise.gain); this.craftLfo.start();
     this.next = c.currentTime;
     this.timer = setInterval(() => this.sequence(), 60);
   }
@@ -69,16 +80,32 @@ export class Sound {
       this.step++; this.next += 60 / (r?.bpm ?? 100) / 4;
     }
   }
-  update({ rpm, driving, skid, sirenDist, rain, paused }) {
+  update({ rpm, driving, skid, sirenDist, rain, storm = false, paused, craft = null, craftSpeed = 0, trainDist = 999 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .06);
     const on = driving && !paused;
     set(this.engine.frequency, 38 + rpm * 150); set(this.engine2.frequency, 19.3 + rpm * 76);
     set(this.engineGain.gain, on ? .05 + rpm * .05 : 0); set(this.engine2Gain.gain, on ? .03 : 0);
     set(this.skid.gain, skid && !paused ? .16 : 0);
-    set(this.rainGain.gain, rain && !paused ? .05 : 0);
+    set(this.rainGain.gain, rain && !paused ? (storm ? .085 : .05) : 0);
     const s = !paused && sirenDist < 120 ? .09 * (1 - sirenDist / 120) : 0;
     set(this.sirenGain.gain, s); set(this.siren.frequency, Math.floor(performance.now() / 420) % 2 ? 960 : 720);
+    set(this.rumble.gain, !paused && trainDist < 220 ? .28 * (1 - trainDist / 220) : 0);
+    const kind = paused ? null : craft, sp = Math.max(0, Math.min(1, craftSpeed));
+    set(this.craftMaster.gain, kind ? .6 : 0);
+    if (kind) {
+      const heli = kind === 'heli', plane = kind === 'plane', jet = kind === 'jetski';
+      set(this.craftOsc.frequency, heli ? 58 + sp * 18 : plane ? 85 + sp * 300 : jet ? 70 + sp * 120 : 44 + sp * 60);
+      set(this.craftOscGain.gain, heli ? .05 : plane ? .1 : .07);
+      set(this.craftBand.frequency, heli ? 240 + sp * 90 : plane ? 700 + sp * 1300 : 450 + sp * 500);
+      set(this.craftNoise.gain, heli ? .32 : plane ? .22 + sp * .2 : .16 + sp * .2);
+      set(this.craftLfo.frequency, 11 + sp * 5); set(this.craftLfoGain.gain, heli ? .3 : 0);
+    }
+  }
+  thunder() {
+    // Roulement grave et bruit filtré, synthétisés sans fichier audio externe.
+    this.burst(2.8, 260, .72); this.burst(1.9, 520, .32, .12);
+    this.tone(48, 2.4, 'sawtooth', .22, .04, this.fx, 24);
   }
   crash(force) { this.burst(.35, 900, Math.min(.8, force / 30)); this.tone(110, .25, 'square', .12, 0, this.fx, 40); }
   shift() { this.burst(.07, 1600, .22); }
@@ -93,4 +120,24 @@ export class Sound {
   alert() { this.tone(520, .15, 'sawtooth', .12); this.tone(390, .25, 'sawtooth', .12, .15); }
   win() { [60, 64, 67, 72, 76].forEach((n, i) => this.tone(NOTE(n), .35, 'square', .12, i * .11)); }
   lose() { [67, 63, 60, 55].forEach((n, i) => this.tone(NOTE(n), .4, 'sawtooth', .12, i * .18)); }
+  // ---- v39 : nouveaux effets synthétisés ----
+  explosion(size = 1) {
+    const s = Math.max(.6, Math.min(3.5, size));
+    this.burst(.45 + .2 * s, 1800, Math.min(.9, .5 + .12 * s));
+    this.burst(1.4 + .5 * s, 280, Math.min(.95, .55 + .12 * s), .03);
+    this.tone(78, .9 + .3 * s, 'sawtooth', .26, 0, this.fx, 24);
+    this.tone(46, 1.3 + .4 * s, 'sine', .32, .04, this.fx, 19);
+    this.burst(.8, 4200, .2, .18);
+  }
+  whoosh() { this.burst(.14, 2400, .09); }
+  punch() { this.burst(.07, 1000, .4); this.tone(135, .1, 'triangle', .22, 0, this.fx, 55); }
+  nitro() { this.burst(.55, 4200, .2); this.tone(200, .55, 'sawtooth', .07, 0, this.fx, 820); }
+  splash() { this.burst(.4, 1900, .3); this.burst(.6, 650, .2, .05); this.tone(320, .22, 'sine', .07, 0, this.fx, 90); }
+  ignition() { this.tone(55, .45, 'sawtooth', .14, 0, this.fx, 130); this.burst(.3, 520, .16); }
+  go() { [64, 67, 72].forEach((n, i) => this.tone(NOTE(n), .18, 'square', .09, i * .09)); }
+  beep() { this.tone(1500, .05, 'square', .07); }
+  trainHorn(d = 0) {
+    const g = Math.max(.05, .2 * (1 - d / 260));
+    this.tone(196, 1.2, 'sawtooth', g); this.tone(247, 1.2, 'sawtooth', g * .85); this.tone(294, 1.2, 'sawtooth', g * .6, .02);
+  }
 }

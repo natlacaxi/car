@@ -23,9 +23,24 @@ export function buildCountry(w, { mat, rnd, node }) {
   roofs.forEach(m => applyPBR(m, 'roof', { repeat: 1.8, normal: 1.1, rough: .94, metal: 0 }).catch(() => {}));
   const house = (x, z, a) => {
     const sx = 7 + rnd() * 5, sz = 6 + rnd() * 4, h = 4 + rnd() * 3, m = walls[Math.floor(rnd() * 4)];
-    w.put(m, new THREE.BoxGeometry(sx, h, sz), x, h / 2, z, a, true);
-    w.put(roofs[Math.floor(rnd() * 3)], new THREE.ConeGeometry(Math.max(sx, sz) * .78, 2.6, 4), x, h + 1.3, z, a + Math.PI / 4, true);
-    const c = Math.max(sx, sz) / 2 + .5; w.addSolid(x - c, x + c, z - c, z + c, h);
+    const roof = roofs[Math.floor(rnd() * 3)], trim = mat(0xf0e8d8), glass = mat(0x426b83, { roughness: .2, metalness: .15 }), door = mat(0x65432e), stone = mat(0xb9ad98);
+    const B = (mt, dx, dy, dz, px, py, pz, ry = a) => w.put(mt, new THREE.BoxGeometry(dx, dy, dz), px, py, pz, ry, true);
+    B(stone, sx + .5, .35, sz + .5, x, .18, z);
+    B(m, sx, h, sz, x, h / 2 + .35, z);
+    // Porte d'entrée, encadrements, appuis et fenêtres vitrées.
+    const front = z + Math.cos(a) * (sz / 2 + .08), sideX = x + Math.sin(a) * (sz / 2 + .08);
+    const place = (lx, lz) => [x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)];
+    const [dx, dz] = place(-sx * .18, sz / 2 + .12);
+    B(door, 1.15, 2.35, .12, dx, 1.52, dz);
+    for (const wx of [-sx * .3, sx * .3]) {
+      const [qx, qz] = place(wx, sz / 2 + .12);
+      B(trim, 1.45, 1.4, .18, qx, 2.65, qz); B(glass, 1.12, 1.08, .2, qx, 2.65, qz + .025);
+      B(trim, 1.55, .14, .28, qx, 3.4, qz); B(trim, 1.55, .14, .28, qx, 1.9, qz);
+    }
+    w.put(roof, new THREE.ConeGeometry(Math.max(sx, sz) * .76, 2.8, 4), x, h + 1.75, z, a + Math.PI / 4, true);
+    const [cx, cz] = place(sx * .3, -sz * .18); B(mat(0x81776d), .7, 1.9, .7, cx, h + .85, cz);
+    B(trim, 2.5, .22, 1.6, ...place(0, sz * .68));
+    const c = Math.max(sx, sz) / 2 + .8; w.addSolid(x - c, x + c, z - c, z + c, h + 1);
   };
   const trunk = mat(0x6b4a2f), leaf = [mat(0x2f6b2a, { flatShading: true }), mat(0x3c7d34, { flatShading: true }), mat(0x4f8a3a, { flatShading: true })];
   applyBark(trunk).catch(() => {}); leaf.forEach(m => applyLeaves(m).catch(() => {}));
@@ -187,7 +202,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
   }
   function explode(x, y, z, s = 1, delay = 0) {
     if (delay > 0) { let t = 0; anims.push(dt => { t += dt; if (t < delay) return false; explode(x, y, z, s); return true; }); return; }
-    sound.crash(Math.max(15, 60 - s * 9)); G.shake = Math.max(G.shake, Math.min(2.4, .45 + s * .4));
+    sound.explosion(s); G.shake = Math.max(G.shake, Math.min(2.4, .45 + s * .4));
     [[0xfff4c2, .95, 2.3, .4], [0xff9a2a, .85, 3.5, .65], [0xc2410c, .7, 4.6, .95]].forEach(([c, o, R, T], n) =>
       fxMesh(sph, bm(c, o), x, y + n * .35 * s, z, (m, t, dt) => { const k = Math.min(1, t / T); m.scale.setScalar(.3 + R * s * Math.sqrt(k)); m.material.opacity = o * (1 - k) ** 1.4; m.position.y += dt * 1.6 * s; return t >= T; }));
     fxMesh(sph, bm(0xffffff, .9, true), x, y + .5, z, (m, t) => { const k = Math.min(1, t / .18); m.scale.setScalar(2 + 7 * s * k); m.material.opacity = .9 * (1 - k); return t >= .18; });
@@ -275,7 +290,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     }
     if (state.rotor) state.rotor.rotation.y += dt * (state.flying ? 40 : 3);
     for (let i = bombs.length - 1; i >= 0; i--) {
-      const b = bombs[i]; b.t -= dt; b.m.material.emissiveIntensity = Math.floor(b.t * 6) % 2 ? 3 : 0;
+      const b = bombs[i]; b.t -= dt; const lit = Math.floor(b.t * 6) % 2 ? 3 : 0; if (lit && !b.lit) sound.beep(); b.lit = !!lit; b.m.material.emissiveIntensity = lit;
       if (b.t <= 0) { scene.remove(b.m); bombs.splice(i, 1); boom(b.x, b.z); }
     }
   };

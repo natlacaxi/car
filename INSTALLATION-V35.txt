@@ -1,0 +1,18 @@
+GTA TALCO v35 — INSTALLATION
+
+Le projet dépasse 25 Mo par archive lorsqu'il est réparti en seulement deux ZIP.
+Il est donc fourni en 3 parties, chacune inférieure à 25 Mo.
+
+1. Télécharge les trois archives v35.
+2. Crée un dossier nommé GTA-Talco-v35.
+3. Extrais les trois archives successivement dans ce même dossier.
+4. Fusionne les dossiers talco-city lorsque le système le demande.
+5. Héberge le dossier talco-city sur un serveur HTTP/HTTPS.
+6. Recharge le jeu. Le numéro affiché doit être Version 35.
+
+Le profil ULTRA active les nouvelles textures PBR 2K sur les véhicules, pneus,
+végétation et vêtements. Sur tablette, la résolution reste plafonnée pour éviter
+une consommation mémoire excessive.
+
+Si l'ancienne version reste visible, ferme complètement l'application / l'onglet,
+puis vide le cache du site et relance-le.
