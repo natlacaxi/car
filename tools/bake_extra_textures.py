@@ -134,18 +134,20 @@ def carpaint():
     flake[ys, xs] = r.uniform(.3, 1.0, n)
     flake = blur(flake, 1.1)
     flake = (flake - flake.min()) / (flake.max() - flake.min() + 1e-9)
-    orange = spectral(N, .9, 32) * .4 + spectral(N, 1.8, 33) * .6        # micro-ondulation de vernis
-    h = .6 * flake + .25 * orange
+    orange = spectral(N, .8, 32)                                       # peau d'orange du vernis : haute fréquence uniquement
+    orange = orange - blur(orange, 4)
+    orange = orange / (orange.std() + 1e-9)
+    h = .7 * flake + .12 * np.clip(orange, -2.5, 2.5)
     h = (h - h.min()) / (h.max() - h.min() + 1e-9)
     # albédo quasi neutre (le matériau garde sa couleur) : très léger voile + paillettes plus claires
-    lum = .92 + .12 * flake - .05 * np.clip(spectral(N, 2.4, 34), -2, 2)
+    lum = .94 + .10 * flake
     albedo = np.dstack([np.clip(lum, 0, 1)] * 3)
-    dirt = np.clip((spectral(N, 2.6, 35) - .6) * .9, 0, 1)
-    rough = np.clip(.55 + .30 * dirt - .18 * flake + .06 * spectral(N, .5, 36), .25, 1)
-    metal = np.clip(.78 + .2 * flake - .3 * dirt, 0, 1)
-    ao = np.clip(1 - .25 * dirt, 0, 1)
+    fine = spectral(N, .4, 36); fine = fine - blur(fine, 3); fine = fine / (fine.std() + 1e-9)      # variation fine uniquement : pas de taches visibles sur les grands panneaux
+    rough = np.clip(.60 - .10 * flake + .03 * np.clip(fine, -2.5, 2.5), .3, 1)
+    metal = np.clip(.88 + .1 * flake, 0, 1)
+    ao = np.ones_like(h)
     save('carpaint', 'albedo', albedo)
-    save('carpaint', 'normal', normal_map(h, 14))
+    save('carpaint', 'normal', normal_map(h, 7))
     save('carpaint', 'orm', np.dstack([ao, rough, metal]))
 
 

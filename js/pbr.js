@@ -101,5 +101,5 @@ async function applyShared(material, set, { repeat = [1, 1], normal = 1, ao = 0,
 
 export const applyBark = m => applyShared(m, 'bark', { repeat: [2, 3], normal: 1.1, ao: .8 });                 // troncs
 export const applyLeaves = m => applyShared(m, 'leaves', { repeat: [3, 3], normal: .8 });                       // couronnes, aiguilles, palmes
-export const applyCarPaint = m => applyShared(m, 'carpaint', { repeat: [3, 3], normal: .35, rough: 1.7 });      // carrosserie métallisée
+export const applyCarPaint = m => applyShared(m, 'carpaint', { repeat: [3, 3], normal: .22, rough: 1.7 });      // carrosserie métallisée
 export const applyTire = m => applyShared(m, 'tire', { repeat: [4, 1], normal: 1, ao: .7 });                     // pneus (sculptures)

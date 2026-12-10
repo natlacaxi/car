@@ -5,6 +5,7 @@ import { mat, node, rnd, HALF } from './world.js';
 import { rampAt } from './stunts.js';
 import { LOW } from './quality.js';
 import { applyCarPaint, applyTire } from './pbr.js';
+import { CUSTOM, makeExtras } from './vehicles27.js';
 
 // max : m/s · acc : m/s² · grip : accélération latérale maximale · drift : tendance à glisser
 export const MODELS = {
@@ -38,6 +39,7 @@ const shapes = new Map();
 const LOWBODY = new Set(['sport', 'bolide', 'gt', 'muscle']), BLACKROOF = new Set(['sport', 'gt', 'muscle', 'suv']);
 function carShape(type) {
   if (shapes.has(type)) return shapes.get(type);
+  if (CUSTOM[type]) { const o = CUSTOM[type](MODELS[type]); shapes.set(type, o); return o; }     // v27 : bus, camion et ambulance ont leur propre carrosserie
   const { w, l, cab: [f, r, rf, rr, top] } = MODELS[type], h = l / 2, wz = l * .31;
   const low = LOWBODY.has(type), belt = low ? 1 : 1.12;
   const s = new THREE.Shape();
@@ -143,14 +145,16 @@ export class Car {
     add(g.paint, paintMat(color ?? this.spec.color), true);
     const roofMat = BLACKROOF.has(type) ? mat(0x14161b, { metalness: .6, roughness: .25 }) : paintMat(color ?? this.spec.color);
     if (BLACKROOF.has(type)) applyCarPaint(roofMat).catch(() => {});
-    add(g.roof, roofMat, true);
+    if (g.roof.attributes.position) add(g.roof, roofMat, true);       // bus, camion et ambulance n'ont pas de pavillon séparé
     add(g.glass, mat(0x2a4566, { metalness: .95, roughness: .03, envMapIntensity: 1.8 }), true);
     add(g.dark, mat(0x101217, { roughness: .6 }));
     add(g.chrome, mat(0xdfe4ea, { metalness: 1, roughness: .18 }));
     add(g.heads, this.head); add(g.tails, this.tail);
+    if (g.extras || g.decals) for (const m of makeExtras(g)) { m.receiveShadow = true; this.body.add(m); }
+    if (g.custom) { const plate = mat(0xf4f1e6, { roughness: .5 }); add(boxAt(.52, .13, .03, 0, .6, l / 2 + .03), plate); add(boxAt(.52, .13, .03, 0, .66, -l / 2 - .03), plate); }
     if (type === 'taxi') add(boxAt(.9, .26, .36, 0, g.top + .2, g.mid), mat(0xffffff, { emissive: 0xffcc33, emissiveIntensity: .8 }));
     // Détails communs : rétroviseurs, poignées et joints de portes, plaques, échappements, antenne
-    if (type !== 'moto') {
+    if (type !== 'moto' && !g.custom) {
       const plate = mat(0xf4f1e6, { roughness: .5 }), seam = mat(0x0c0d10, { roughness: .8 });
       for (const sd of [-1, 1]) {
         add(boxAt(.2, .13, .1, sd * (w / 2 + .1), g.top * .72, g.mid + l * .1), mat(0x15171c, { roughness: .4 })); add(boxAt(.04, .06, .22, sd * (w / 2 + .03), g.top * .55, g.mid - l * .02), mat(0xdfe4ea, { metalness: 1, roughness: .2 }));
@@ -161,25 +165,26 @@ export class Car {
       if (['sport', 'muscle', 'bolide'].includes(type)) { add(boxAt(w - .35, .07, .4, 0, g.top * .9, -l / 2 + .28), paintMat(color ?? this.spec.color)); for (const sd of [-1, 1]) add(boxAt(.07, .22, .1, sd * (w / 2 - .5), g.top * .8, -l / 2 + .3), seam); }
       if (['suv', 'pickup', 'van'].includes(type)) for (const sd of [-1, 1]) add(boxAt(.05, .05, l * .36, sd * (w / 2 - .22), g.top + .06, g.mid), mat(0xc7ced8, { metalness: 1, roughness: .25 }));
       if (type === 'bus') { add(boxAt(w - .6, .5, .05, 0, 3.0, l / 2 - .03), mat(0xffb020, { emissive: 0xff9a00, emissiveIntensity: .9 })); for (const sd of [-1, 1]) add(boxAt(.05, 1.7, .9, sd * (w / 2 + .01), 1.1, l / 2 - 2.4), mat(0x15171c)); }
-    } else add(new THREE.SphereGeometry(.23, 12, 10), mat(0xf4f5f7, { metalness: .4, roughness: .3 })).position.set(0, 1.72, -.25);
+    } else if (type === 'moto') add(new THREE.SphereGeometry(.23, 12, 10), mat(0xf4f5f7, { metalness: .4, roughness: .3 })).position.set(0, 1.72, -.25);
     if (type === 'ambulance') {
-      for (const s of [-1, 1]) { add(boxAt(.05, .9, .9, s * (w / 2 + .005), 1.3, -.2), mat(0xd62839)); add(boxAt(.05, .25, .9, s * (w / 2 + .01), 1.3, -.2), mat(0xffffff)); }
+      if (!g.custom) for (const s of [-1, 1]) { add(boxAt(.05, .9, .9, s * (w / 2 + .005), 1.3, -.2), mat(0xd62839)); add(boxAt(.05, .25, .9, s * (w / 2 + .01), 1.3, -.2), mat(0xffffff)); }
       this.lights = [0xff2020, 0x2050ff].map((c, i) => add(boxAt(.55, .18, .34, i ? .34 : -.34, g.top + .16, g.mid), new THREE.MeshStandardMaterial({ color: c, emissive: c })));
     }
-    if (type === 'bus') for (let k = 0; k < 6; k++) for (const s of [-1, 1]) add(boxAt(.05, .8, 1.2, s * (w / 2 + .01), 1.9, -4.2 + k * 1.6), mat(0x2a4566, { metalness: .9, roughness: .05 }));
-    if (type === 'camion') add(boxAt(w - .1, 2.4, 5.2, 0, 2.2, -2.2), mat(0xe5e7eb, { roughness: .6 }), true);
+    if (type === 'bus' && !g.custom) for (let k = 0; k < 6; k++) for (const s of [-1, 1]) add(boxAt(.05, .8, 1.2, s * (w / 2 + .01), 1.9, -4.2 + k * 1.6), mat(0x2a4566, { metalness: .9, roughness: .05 }));
+    if (type === 'camion' && !g.custom) add(boxAt(w - .1, 2.4, 5.2, 0, 2.2, -2.2), mat(0xe5e7eb, { roughness: .6 }), true);
     if (type === 'moto') { add(boxAt(.9, .08, .08, 0, 1.2, .55), mat(0x111111)); add(boxAt(.4, .7, .3, 0, 1.15, -.3), mat(0x1c3d7a)); }
     if (type === 'police') {
       for (const s of [-1, 1]) add(boxAt(.05, .3, l * .3, s * (w / 2 + .005), .82, -.1), mat(0x16327a));
       this.lights = [0xff2020, 0x2050ff].map((c, i) => add(boxAt(.55, .18, .34, i ? .34 : -.34, g.top + .16, g.mid), new THREE.MeshStandardMaterial({ color: c, emissive: c })));
     }
     this.wheels = []; this.fronts = [];
-    for (const [sx, sz] of (type === 'moto' ? [[0, 1], [0, -1]] : [[-1, 1], [1, 1], [-1, -1], [1, -1]])) {
-      const pivot = new THREE.Group(), wheel = new THREE.Group();
-      pivot.position.set(sx * (w / 2 - .12), .47, sz * g.wz); this.group.add(pivot); pivot.add(wheel);
+    const layout = g.wheels || (type === 'moto' ? [[0, 1], [0, -1]] : [[-1, 1], [1, 1], [-1, -1], [1, -1]]).map(([sx, sz]) => ({ x: sx * (w / 2 - .12), z: sz * g.wz, s: 1, y: .47 }));
+    for (const { x: wx, z: wz, s: ws, y: wyy } of layout) {
+      const pivot = new THREE.Group(), wheel = new THREE.Group(); wheel.userData.r = .47 * ws;
+      pivot.position.set(wx, wyy, wz); if (ws !== 1) pivot.scale.setScalar(ws); this.group.add(pivot); pivot.add(wheel);
       const t = new THREE.Mesh(tireGeo, getTireMat()); t.castShadow = true; wheel.add(t);
       wheel.add(new THREE.Mesh(rimGeo, mat(type === 'bolide' ? 0xd6b25e : 0xc7ced8, { metalness: .95, roughness: .25 })));
-      this.wheels.push(wheel); if (sz > 0) this.fronts.push(pivot);
+      this.wheels.push(wheel); if (wz > 0 && !(g.wheels && wz < g.wz - .5)) this.fronts.push(pivot);
     }
     this.flames = new THREE.Group(); this.flames.visible = false; this.body.add(this.flames);
     for (const s of [-1, 1]) {
@@ -333,7 +338,7 @@ export class Car {
     this.blob.visible = this.y < .3;
     this.flames.visible = !!this.boosting;
     if (this.boosting) for (const f of this.flames.children) f.scale.set(1, 1, .7 + Math.random() * .7);
-    for (const w of this.wheels) w.rotation.x += this.speed / .47 * dt;
+    for (const w of this.wheels) w.rotation.x += this.speed / (w.userData.r || .47) * dt;
     for (const f of this.fronts) f.rotation.y = this.steer * .45;
     const k = Math.min(1, 7 * dt);
     const roll = Math.max(-.075, Math.min(.075, (this.yaw || this.steer * .6) * this.speed * .0024));

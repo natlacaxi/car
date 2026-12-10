@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Car, Person, Walker, MODELS } from './entities.js';
 import { buildHeli, buildJetski, buildShip } from './craft2.js';
+import { buildAirliner, buildYachtModel } from './craft27.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -216,47 +217,14 @@ for (const s of world.homeStaff || []) staff(s);
 
   /* ---------- Avion et bateau pilotables ---------- */
   const mk = (geo, color, x, y, z, parent, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .45, metalness: .3, ...o })); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  // v27 : avion de ligne type Airbus A320 (réacteurs : pas d'hélices à animer) et yacht à moteur
   function buildPlane(x, z, ry, color = 0xf4f5f7, accent = 0x1d4ed8) {
-    const g = new THREE.Group(), props = [], ACC = accent;
-    const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .45, ...o });
-    const add = (geo, m, x0 = 0, y0 = 0, z0 = 0, par = g) => { const me = new THREE.Mesh(geo, m); me.position.set(x0, y0, z0); me.castShadow = true; par.add(me); return me; };
-    const body = std(color), accM = std(ACC), dark = std(0x1c2330, { metalness: .2 }), glassM = std(0x2a4a66, { metalness: .9, roughness: .05 });
-    // Fuselage lisse (révolution), pare-brise, rangée de hublots, bandes de livrée
-    const prof = [[.02, -8.6], [.28, -8.2], [.62, -7], [.98, -5], [1.22, -2.5], [1.32, 0], [1.3, 3], [1.18, 5], [.9, 6.4], [.5, 7.2], [.03, 7.6]].map(([r, y]) => new THREE.Vector2(r, y));
-    add(new THREE.LatheGeometry(prof, 22).rotateX(Math.PI / 2), body, 0, 2.3, 0);
-    add(new THREE.CylinderGeometry(1.335, 1.335, .5, 22).rotateX(Math.PI / 2), accM, 0, 2.3, 4.2); add(new THREE.CylinderGeometry(1.335, 1.335, 6.5, 22, 1, true).rotateX(Math.PI / 2), accM, 0, 2.3, -.5).scale.set(1.003, .26, 1);
-    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(.06, .36, .55), glassM, sd * 1.3, 2.75, -2.6 + i * 1.0);
-    add(new THREE.BoxGeometry(1.7, .75, 1.5), glassM, 0, 3.35, 4.9).rotation.x = -.45;
-    // Ailes effilées avec léger dièdre, volets colorés au bout
-    const wingShape = (c0, c1, span, sweep) => { const sh = new THREE.Shape(); sh.moveTo(0, c0 / 2); sh.lineTo(span, c1 / 2 - sweep); sh.lineTo(span, -c1 / 2 - sweep); sh.lineTo(0, -c0 / 2); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }).rotateX(Math.PI / 2); };
-    for (const sd of [-1, 1]) {
-      const wing = add(wingShape(3.6, 1.5, 9.5, .9), body, 0, 2.05, .2); wing.scale.x = sd; wing.rotation.z = sd * .05;
-      const tip = add(new THREE.BoxGeometry(.3, .3, 1.5), accM, sd * 9.5, 2.55, -.5); tip.rotation.z = sd * .05;
-      add(new THREE.BoxGeometry(.18, 1.1, 1.0), accM, sd * 9.55, 2.9, -.45);
-      // Moteur à hélice : nacelle, entrée d'air, hélice à trois pales
-      const ex = sd * 3.7, eg = new THREE.Group(); eg.position.set(ex, 1.95, 1.2); g.add(eg);
-      add(new THREE.CylinderGeometry(.55, .5, 3.2, 14).rotateX(Math.PI / 2), std(0xd5d9df), 0, 0, 0, eg); add(new THREE.SphereGeometry(.55, 14, 10), accM, 0, 0, 1.6, eg).scale.z = .8;
-      const pr = new THREE.Group(); pr.position.set(0, 0, 2.15); eg.add(pr); props.push(pr);
-      add(new THREE.ConeGeometry(.2, .55, 10).rotateX(Math.PI / 2), accM, 0, 0, -.05, pr);
-      for (let k = 0; k < 3; k++) { const bl = add(new THREE.BoxGeometry(.22, 2.3, .06), dark, 0, 0, 0, pr); bl.rotation.z = k * Math.PI * 2 / 3; bl.position.set(Math.sin(k * 2.09) * 1.0 * -1, Math.cos(k * 2.09) * 1.0, 0); }
-      // Train principal sous la nacelle
-      add(new THREE.CylinderGeometry(.07, .07, 1.2, 8), std(0x888e98), ex, 1.15, 1.2); add(new THREE.CylinderGeometry(.42, .42, .3, 14).rotateZ(Math.PI / 2), dark, ex, .42, 1.2);
-    }
-    // Empennage : dérive colorée, stabilisateurs
-    const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(0, 2.8); fin.lineTo(-1.8, 2.8); fin.lineTo(-2.6, 0); fin.closePath();
-    add(new THREE.ExtrudeGeometry(fin, { depth: .2, bevelEnabled: false }).translate(0, 0, -.1).rotateY(-Math.PI / 2), accM, 0, 2.7, -5.2);
-    for (const sd of [-1, 1]) { const st2 = add(wingShape(2.1, .9, 3.8, .5), body, 0, 3.0, -7.4); st2.scale.x = sd; add(new THREE.BoxGeometry(.2, .5, .9), accM, sd * 3.8, 3.15, -7.6); }
-    // Train avant
-    add(new THREE.CylinderGeometry(.06, .06, 1.4, 8), std(0x888e98), 0, 1.45, 5.2); add(new THREE.CylinderGeometry(.3, .3, .22, 14).rotateZ(Math.PI / 2), dark, 0, .32, 5.2);
-    add(new THREE.BoxGeometry(.5, .08, .5), accM, 0, 2.25, 7.1);
+    const g = buildAirliner({ body: color, accent });
     g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-    return { kind: 'plane', g, props, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 12 };
+    return { kind: 'plane', g, props: [], x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 15 };
   }
   function buildBoat(x, z, ry, color = 0xf4f4f4) {
-    const g = new THREE.Group();
-    mk(new THREE.BoxGeometry(2.8, 1.1, 8), color, 0, .1, 0, g); mk(new THREE.ConeGeometry(1.45, 3.6, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), color, 0, .1, 5.7, g).scale.set(1, .4, 1);
-    mk(new THREE.BoxGeometry(2.2, .12, 3), 0x7a5232, 0, .7, -1.2, g); mk(new THREE.BoxGeometry(2, 1.4, 2.2), 0xffffff, 0, 1.4, 1, g); mk(new THREE.BoxGeometry(1.8, .7, .1), 0x2a4566, 0, 1.7, 2.12, g);
-    mk(new THREE.BoxGeometry(.5, .6, .6), 0x222222, 0, .7, -3.7, g);
+    const g = buildYachtModel({ hull: color, accent: color === 0x1f3a5f ? 0xf4f4f4 : 0x1f3a5f });
     g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
     return { kind: 'boat', g, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 26 };
   }
@@ -272,7 +240,7 @@ for (const s of world.homeStaff || []) staff(s);
   const waterCraft = c => c.kind === 'boat' || c.kind === 'jetski' || c.kind === 'ship';
   const nearCraft = () => { const p = P(); if (st.craft || getVehicle() || ex.flying) return null; let best = null, bd = 1e9; for (const c of crafts) { const d = dist(c, p); if (d < c.r && d < bd && p.y < 1.8 && p.y > -2.2) { best = c; bd = d; } } return best; };
   const NAMES = { plane: 'l’avion', heli: 'l’hélicoptère', boat: 'le bateau', jetski: 'le jet-ski', ship: 'le porte-conteneurs' };
-  const CAM = { plane: [22, 7], heli: [20, 7], boat: [13, 4.6], jetski: [9, 3.4], ship: [58, 22] };
+  const CAM = { plane: [34, 10], heli: [20, 7], boat: [17, 5.6], jetski: [9, 3.4], ship: [58, 22] };
   st.use = () => {
     if (st.craft) {
       const c = st.craft;
