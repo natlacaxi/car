@@ -1,0 +1,19 @@
+GTA TALCO — VERSION 39
+CORRECTIONS ET SONS D'EFFETS (le rendu n'est pas modifié)
+
+CORRECTIONS
+- Touche T : ne change plus de héros en même temps que la météo (Tab change de héros, T la météo). Aide mise à jour.
+- District industriel, universitaire, aéroportuaire : plus de bâtiments sur les autoroutes, sur la pente du Mont Talco ni sur les pistes de l'aéroport existant (plus de murs invisibles).
+- Panneaux de district : arguments dans le bon ordre (ils formaient de grandes dalles). Panneau industriel placé côté ville.
+- Cache hors ligne : continents.js et environment.js ajoutés au préchargement.
+- Textures de tissu : plus de requêtes inutiles hors mode ULTRA (le tissu n'existe qu'en 2k).
+- Version 39 (js/version.js et sw.js).
+
+SONS SYNTHÉTISÉS (aucun fichier audio)
+- Explosions : souffle, grondement et basse (bombes, voitures, tours, avions).
+- Poings : souffle du coup et impact. Nage : éclaboussure à l'entrée dans l'eau.
+- Nitro : sifflement au déclenchement. Contact : démarrage du moteur en montant dans une voiture.
+- Bombe posée : bip à chaque clignotement.
+- Hélicoptère, avion, jet-ski, bateaux : moteur continu dont le timbre suit la vitesse.
+- Trains : klaxon et grondement selon la distance.
+- Début de mission : petit jingle.

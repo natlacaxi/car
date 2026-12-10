@@ -81,7 +81,7 @@ for (const s of world.homeStaff || []) staff(s);
   let punchCool = 0;
   const witness = () => { const me = P(); if (crime.cops.some(c => !c.dead && dist(c, me) < 50) || police.some(c => dist(c, me) < 80)) setWanted(Math.max(G.wanted, 1)); };
   function strike(t, nx, nz) {
-    particles.emit(t.x, 1.3, t.z, 0xffe9a8, 5, 4, .2, .7); sound.thud(); G.shake = Math.max(G.shake, .18);
+    particles.emit(t.x, 1.3, t.z, 0xffe9a8, 5, 4, .2, .7); sound.punch(); G.shake = Math.max(G.shake, .18);
     if (t.flash !== undefined) { t.hp--; t.flash = .25; if (t.hp <= 0) crime.killCop(t); else setWanted(Math.max(G.wanted, 2)); return; }
     t.hp = (t.hp ?? 3) - 1;
     if (t.staffType === 'cop') setWanted(Math.max(G.wanted, 3));
@@ -94,7 +94,7 @@ for (const s of world.homeStaff || []) staff(s);
   }
   function punch() {
     if (getVehicle() || st.craft || ex.flying || punchCool > 0 || G.mode !== 'play') return;
-    const pl = P(); punchCool = .4; st.punchT = .26; st.arm ^= 1;
+    const pl = P(); punchCool = .4; st.punchT = .26; st.arm ^= 1; sound.whoosh();
     const fx = Math.sin(pl.cap), fz = Math.cos(pl.cap);
     let best = null, bd = 9;
     for (const t of [...walkers, ...crime.cops]) {
@@ -312,7 +312,7 @@ for (const s of world.homeStaff || []) staff(s);
       p.y = -.85 + Math.sin(swimT * 2.4) * .06; p.vy = 0; p.rig.rotation.x = -1.3; p.rig.position.y = .1;
       const k = moving ? 5.2 : 1.8; for (const [i, [sh, el]] of p.arms.entries()) { sh.rotation.x = -2.5 + Math.sin(swimT * k + i * Math.PI) * 1.5; sh.rotation.z = 0; el.rotation.x = -.3; }
       for (const [i, [hip, kn]] of p.legs.entries()) { hip.rotation.x = Math.sin(swimT * k * 1.6 + i * Math.PI) * .5; kn.rotation.x = .1; }
-      if (!wasSwim) { particles.emit(p.x, 0, p.z, 0xe8f6ff, 18, 6, .6, 1); sound.thud(); toast('🏊 Tu nages !'); }
+      if (!wasSwim) { particles.emit(p.x, 0, p.z, 0xe8f6ff, 18, 6, .6, 1); sound.splash(); toast('🏊 Tu nages !'); }
       if (moving && Math.random() < dt * 18) particles.emit(p.x, 0, p.z, 0xe8f6ff, 2, 2, -.2, 1);
       wasSwim = true;
     } else if (wasSwim) { wasSwim = false; p.rig.rotation.x = 0; p.rig.position.y = 0; p.y = 0; }

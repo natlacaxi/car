@@ -1,0 +1,14 @@
+GTA TALCO v35 — VISUAL ASSET UPGRADE
+
+Nouveautés :
+- Nouveaux jeux de textures PBR 2K : peinture automobile métallisée, pneus, écorce et feuillage (albédo, normales et ORM).
+- Le profil ULTRA charge désormais les véritables textures 2K pour carrosseries, pneus, arbres, feuillage et vêtements.
+- Trame textile 2K PBR sur les hauts et pantalons des personnages.\n- Ciel procédural enrichi : 7 octaves de nuages en ULTRA, horizon montagneux plus fin.
+- Densité accrue des étoiles et des traînées de pluie en ULTRA.
+- Profil tablette conservé avec des limites de résolution et de mémoire prudentes.
+- Cache de service worker renouvelé en v35.
+
+Installation :
+Extraire toutes les archives v35 dans le même dossier en fusionnant talco-city.
+Héberger ensuite le dossier sur HTTP/HTTPS, puis recharger le jeu.
+Si une ancienne version reste affichée, fermer l'onglet puis vider le cache du site / relancer l'application installée.

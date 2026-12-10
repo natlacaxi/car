@@ -1,0 +1,10 @@
+INSTALLATION GTA TALCO v38
+
+1. Télécharge toutes les parties v38.
+2. Extrais chaque archive dans le même dossier parent.
+3. Accepte la fusion du dossier talco-city.
+4. Lance talco-city/index.html via un serveur local ou ton hébergement.
+5. Explore les quatre grands axes depuis la ville principale pour rejoindre les nouveaux districts.
+6. T fait toujours défiler le beau temps, la pluie et l'orage.
+
+Les archives forment un seul jeu : ne les extrais pas dans des dossiers séparés.

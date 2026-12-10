@@ -1,0 +1,9 @@
+INSTALLATION GTA TALCO v37
+
+1. Télécharge les trois archives Partie 1, Partie 2 et Partie 3.
+2. Extrais les trois archives dans le même dossier parent.
+3. Accepte la fusion du dossier talco-city si le système le demande.
+4. Ouvre talco-city/index.html via ton serveur local ou ton hébergement web.
+5. En jeu, appuie sur T pour passer du ciel clair à la pluie puis à l'orage.
+
+Important : les trois archives constituent un seul jeu. Ne les extrais pas dans trois dossiers séparés.

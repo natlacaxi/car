@@ -1,0 +1,13 @@
+GTA TALCO v34 — GRAPHISMES ET PERFORMANCES
+
+Les archives Partie 1 et Partie 2 contiennent chacune moins de 25 Mo.
+Extrais les deux archives dans le même dossier : GTA-Talco-v34.
+La fusion des dossiers talco-city est normale.
+
+Héberge ensuite le dossier talco-city sur un serveur HTTPS/HTTP (GitHub Pages convient).
+Dans le jeu : Options > Graphismes > ULTRA – détails maximum.
+Recharge le jeu après avoir changé de profil.
+
+Le profil ULTRA donne priorité à la qualité, avec adaptation dynamique de la résolution.
+Si la fluidité baisse trop, le jeu réduit d'abord la résolution puis les effets cinéma,
+en gardant les ombres activées.

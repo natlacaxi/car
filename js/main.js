@@ -12,15 +12,18 @@ import { Sound } from './audio.js';
 import { LEVELS, HEROES } from './missions.js';
 import { initInput, readInput, release, settings } from './input.js';
 import { Stunts } from './stunts.js';
-import { LOW, TABLET, choice, setQuality } from './quality.js';
+import { LOW, TABLET, ULTRA, choice, setQuality } from './quality.js';
 import { setAnisotropy } from './pbr.js';
 import { createExtras } from './extras.js';
 import { planRoute, routeLength } from './route.js';
 import { createV15 } from './v15.js';
 import { VERSION } from './version.js';
 import { armDiag } from './diag.js';
+import { buildVisualUpgrade } from './upgrade.js';
 
 const $ = id => document.getElementById(id);
+const WEATHER_MODES = ['clear', 'rain', 'storm'];
+const WEATHER_LABELS = { clear: 'Temps dégagé', rain: 'Pluie', storm: 'Orage' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /* ---------- Sauvegarde ---------- */
@@ -30,11 +33,19 @@ try { save = { ...DEFAULT, ...JSON.parse(localStorage.getItem('talco-city') || '
 const persist = () => { try { localStorage.setItem('talco-city', JSON.stringify(save)); } catch {} };
 
 /* ---------- Scène ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({
+  antialias: !LOW,
+  powerPreference: 'high-performance',
+  precision: ULTRA ? 'highp' : 'mediump',
+  stencil: false,
+  depth: true
+});
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, .5, 1800);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = ULTRA ? 1.10 : 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 setAnisotropy(Math.min(16, renderer.capabilities.getMaxAnisotropy()));
 // Reflets réalistes (peinture des voitures, vitres) : environnement ciel + sol généré, très léger
@@ -45,8 +56,13 @@ try {
     fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 sky = mix(vec3(.75,.85,.98), vec3(.25,.5,.95), smoothstep(0.,.9,h)); vec3 c = mix(vec3(.45,.42,.38), sky, smoothstep(-.08,.12,h)); gl_FragColor = vec4(c * .42, 1.); }' })));
   scene.environment = pm.fromScene(envScene, .02).texture; pm.dispose();
 } catch (e) { console.warn('environnement', e); }
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .5, .85);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {
+  type: THREE.HalfFloatType,
+  samples: ULTRA && !TABLET ? 4 : 0,
+  depthBuffer: true,
+  stencilBuffer: false
+}));
+const bloom = new UnrealBloomPass(new THREE.Vector2(ULTRA ? 512 : 256, ULTRA ? 512 : 256), .35, .5, .85);
 composer.addPass(new RenderPass(scene, camera)); // Étalonnage : flou de vitesse, vignette, saturation et teinte jour/nuit
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, night: { value: 0 }, time: { value: 0 }, res: { value: new THREE.Vector2(1280, 720) } },
@@ -66,25 +82,46 @@ const grade = new ShaderPass({
       gl_FragColor = vec4(max(c, 0.), 1.); }`,
 });
 composer.addPass(bloom); composer.addPass(grade); composer.addPass(new OutputPass());
-let fancy = !LOW, ratio = Math.min(devicePixelRatio, LOW ? 1 : TABLET ? 1.25 : choice === 'high' ? 2 : 1.5);
+let fancy = !LOW;
+const ratioMax = Math.min(devicePixelRatio, LOW ? 1 : ULTRA ? (TABLET ? 1.4 : 1.85) : TABLET ? 1.3 : choice === 'high' ? 2 : 1.5);
+const ratioFloor = LOW ? .7 : TABLET ? .78 : .85;
+let ratio = ratioMax;
 function applyQuality() {
   renderer.setPixelRatio(ratio);
-  renderer.shadowMap.enabled = fancy;
+  // Les ombres restent actives même si les effets cinéma sont temporairement réduits.
+  renderer.shadowMap.enabled = !LOW;
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   document.body.classList.toggle('low', !fancy);
   resize();
 }
 // Ajuste la netteté à la puissance de l'appareil, d'après la durée moyenne des images
-let frames = 0, spent = 0;
+let frames = 0, spent = 0, slowWindows = 0, fastWindows = 0;
 function adapt(raw) {
-  if (raw > .5) return; // retour d'arrière-plan
+  if (raw > .5 || raw <= 0) return; // retour d'arrière-plan / frame invalide
   frames++; spent += raw;
-  if (spent < 3) return;
+  if (spent < 2.5) return;
   const average = spent / frames; frames = spent = 0;
-  if (average > .029) {
-    if (fancy) { fancy = false; ratio = Math.min(ratio, 1); applyQuality(); }
-    else if (ratio > .6) { ratio = Math.max(.6, ratio - .15); applyQuality(); }
-  } else if (average < .018 && LOW && ratio < Math.min(devicePixelRatio, 1.25)) { ratio += .1; applyQuality(); }
+  if (average > .030) {
+    slowWindows++; fastWindows = 0;
+    // D'abord baisser le coût du pixel : on conserve les ombres et le rendu cinéma.
+    if (ratio > ratioFloor + .015) {
+      ratio = Math.max(ratioFloor, ratio - (slowWindows > 2 ? .12 : .08));
+      applyQuality();
+    } else if (slowWindows >= 3 && fancy) {
+      fancy = false; applyQuality();
+    }
+  } else if (average < .019) {
+    fastWindows++; slowWindows = Math.max(0, slowWindows - 1);
+    if (ratio < ratioMax - .015) {
+      ratio = Math.min(ratioMax, ratio + .04);
+      applyQuality();
+    } else if (fastWindows >= 3 && !fancy && !LOW) {
+      fancy = true; applyQuality();
+    }
+  } else {
+    slowWindows = Math.max(0, slowWindows - 1);
+    fastWindows = 0;
+  }
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
@@ -93,7 +130,15 @@ function resize() {
 addEventListener('resize', resize);
 
 const world = new World(scene, renderer);
-if (!LOW) { world.sun.shadow.mapSize.set(TABLET ? 2048 : 4096, TABLET ? 2048 : 4096); Object.assign(world.sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58 }); world.sun.shadow.radius = 2.5; }   // ombres plus nettes
+const visualUpgrade = buildVisualUpgrade(world);
+if (!LOW) {
+  const shadowSize = ULTRA ? (TABLET ? 2048 : 4096) : TABLET ? 1536 : 3072;
+  world.sun.shadow.mapSize.set(shadowSize, shadowSize);
+  Object.assign(world.sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52 });
+  world.sun.shadow.radius = ULTRA ? 1.25 : 2.0;
+  world.sun.shadow.bias = -0.00012;
+  world.sun.shadow.normalBias = 0.025;
+}   // ombres plus nettes
 const particles = new Particles(scene);
 const skids = new SkidMarks(scene);
 const stunts = new Stunts(scene);
@@ -109,7 +154,7 @@ let myCar = null, vehicle = null;
 const traffic = [], police = [];
 const walkers = Array.from({ length: LOW ? 14 : 32 }, (_, i) => new Walker(scene, world.blocks[(i * 7) % world.blocks.length]));
 function spawnTraffic() {
-  const types = ['citadine', 'taxi', 'pickup', 'suv', 'citadine', 'van', 'sport', 'muscle', 'taxi'], colors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x111827, 0x14b8a6, 0xf97316];
+  const types = ['citadine', 'taxi', 'pickup', 'suv', 'citadine', 'van', 'sport', 'muscle', 'taxi', 'compacte', 'berline', 'crossover', 'quatre4', 'coupe', 'cabriolet', 'luxe', 'break', 'monospace', 'sportive2', 'bus', 'camion'], colors = [0x3b82f6, 0xef4444, 0xe5e7eb, 0x111827, 0x14b8a6, 0xf97316];
   while (traffic.length < (LOW ? 12 : 20)) {
     const route = new Route(), type = types[traffic.length % types.length];
     if (dist(route.start, player) < 40) continue;
@@ -140,6 +185,14 @@ function setWanted(n) {
 }
 let toastTimer;
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
+// Raccourci météo : T fait défiler ciel clair, pluie et orage.
+addEventListener('keydown', e => {
+  if (e.repeat || e.key.toLowerCase() !== 't' || e.target?.matches?.('input,textarea,select')) return;
+  const i = WEATHER_MODES.indexOf(world.weather);
+  world.setWeather(WEATHER_MODES[(i + 1) % WEATHER_MODES.length]);
+  toast(`Météo : ${WEATHER_LABELS[world.weather]}`);
+});
+
 
 function clearActors() {
   v15.reset();
@@ -168,7 +221,7 @@ function start(index) {
   myCar = new Car(scene, model, L?.start?.x ?? 3.5, L?.start?.z ?? 24, L?.start?.cap ?? 0); myCar.nitro = 100;
   if (L?.inCar) { vehicle = myCar; player.group.visible = false; }
   else player.group.visible = true;
-  world.time = L?.heure ?? 9; world.rain = !!L?.rain;
+  world.time = L?.heure ?? 9; world.setWeather(L?.weather ?? (L?.rain ? 'rain' : 'clear'));
   spawnTraffic();
   $('switch').hidden = !!L;
   if (L) { beginStep(); talk(L.story); }
@@ -203,6 +256,7 @@ function switchHero() {
 function beginStep() {
   clearMissionObjects();
   const s = G.L.steps[G.step];
+  if (G.step === 0) sound.go();
   G.stepTime = 0; G.point = 0; G.hold = 0;
   if (s.type === 'collect') tokens = s.points.map(makeToken);
   if (s.type === 'escape') { setWanted(s.stars); spawnPolice(2); }
@@ -343,7 +397,7 @@ function toggleVehicle() {
       near.nitro = 100; near.siren = false; near.vx = near.vz = 0; myCar = near;
       if (civil || cop) setWanted(Math.max(G.wanted, cop ? 3 : 1));
     }
-    vehicle = near; player.group.visible = false;
+    vehicle = near; player.group.visible = false; sound.ignition();
   }
   sound.door(); G.snapCam = false;
 }
@@ -832,6 +886,16 @@ function updateHud() {
   if (now - (G.routeAt || 0) > 500) { G.routeAt = now; G.route = tgt && G.mode === 'play' && dist(tgt, me) > 8 ? planRoute(me, tgt) : null; G.routeLen = G.route ? routeLength(G.route) : 0; }
 }
 
+/* ---------- Sons d'ambiance : trains et engins (v39) ---------- */
+const trainAt = (t, f) => t.ln.alongX ? Math.hypot(f.x - t.pos, f.z - t.ln.c) : Math.hypot(f.x - t.ln.c, f.z - t.pos);
+function trainDistance() { const f = vehicle || player; let best = 999; for (const t of world.trains || []) if (t.on) best = Math.min(best, trainAt(t, f)); return best; }
+function updateTrainSound(dt) {
+  const f = vehicle || player;
+  for (const t of world.trains || []) { t.horn = (t.horn || 0) - dt; if (t.on && t.horn <= 0) { const d = trainAt(t, f); if (d < 240) { sound.trainHorn(d); t.horn = 11; } } }
+}
+const craftKind = () => ex.flying ? 'heli' : (v15.craft?.kind ?? null);
+function craftSpeed() { const c = v15.craft; if (!c) return .45; return Math.min(1, Math.abs(c.speed || 0) / (c.kind === 'plane' ? 82 : c.kind === 'heli' ? 40 : 30)); }
+
 /* ---------- Boucle ---------- */
 function step(dt) {
   const ctl = readInput(!!vehicle), p = ctl.pressed;
@@ -867,13 +931,13 @@ function step(dt) {
       skids.add(i, wx, wz);
       if (Math.random() < dt * 30) particles.emit(wx, .35, wz, world.rain ? 0x9fb4c8 : 0xd8d8dc);
     }); else skids.lift();
-    if (vehicle.boosting) particles.emit(vehicle.x - fx * 2.5, .55, vehicle.z - fz * 2.5, 0x38bdf8, 2, .5, 0, .4);
+    if (vehicle.boosting) { if (!G.boostOn) sound.nitro(); G.boostOn = true; particles.emit(vehicle.x - fx * 2.5, .55, vehicle.z - fz * 2.5, 0x38bdf8, 2, .5, 0, .4); } else G.boostOn = false;
     if (vehicle.health < 40 && Math.random() < dt * (45 - vehicle.health)) particles.emit(vehicle.x + fx * 1.6, 1.2, vehicle.z + fz * 1.6, vehicle.health < 15 ? 0x151515 : 0x77777c, 1, .5, -.6);
     if (vehicle.health <= 0) { blowCar(30); return; }
     vehicle.sync(dt); vehicle.head.emissiveIntensity = world.night ? 3 : .35; vehicle.group.visible = true;
-  } else { skids.lift(); walk(dt, ctl); v15.post(dt); myCar.sync(dt); myCar.group.visible = !(G.wreck > 0); }
+  } else { G.boostOn = false; skids.lift(); walk(dt, ctl); v15.post(dt); myCar.sync(dt); myCar.group.visible = !(G.wreck > 0); }
   if (G.level === null) { const o = heroes[1 - hero]; o.group.visible = true; o.animate(dt, 0); }
-  updateTraffic(dt); updatePolice(dt); updateStyle(dt);
+  updateTraffic(dt); updatePolice(dt); updateStyle(dt); updateTrainSound(dt);
   if (vehicle) { crime.hitWalkers(vehicle); crime.hitCops(vehicle); }
   if (ctl.fire) crime.fire();
   if (world.trainHit((vehicle || player).x, (vehicle || player).z, vehicle ? 2.2 : .6)) { if (vehicle) { blowCar(60); return; } crime.damagePlayer(100); }
@@ -901,15 +965,17 @@ function frame() {
   else if (G.mode === 'menu') for (const w of walkers) w.update(dt);
   else if (G.mode === 'pause' && readInput(false).pressed.has('pause')) resume();
   const focus = G.mode === 'menu' ? { x: 0, z: 0 } : (vehicle || player);
-  if (G.mode !== 'pause') { world.update(dt, focus); particles.update(dt); beacon.rotation.y += dt; ring.scale.setScalar(1 + Math.sin(performance.now() / 200) * .08); }
+  if (G.mode !== 'pause') { world.update(dt, focus); if (world.thunderPulse) sound.thunder(); visualUpgrade.update(dt); particles.update(dt); beacon.rotation.y += dt; ring.scale.setScalar(1 + Math.sin(performance.now() / 200) * .08); }
   updateCamera(dt);
   if (G.mode !== 'menu') { updateHud(); if ((mapTimer -= dt) <= 0) { drawMap(); mapTimer = LOW ? .12 : .05; } }
   const speed = Math.abs(vehicle?.speed || 0);
-  sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, paused: G.mode !== 'play' });
+  sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, storm: world.weather === 'storm', paused: G.mode !== 'play', craft: craftKind(), craftSpeed: craftSpeed(), trainDist: trainDistance() });
   syncTrack(); beamMat.opacity = (world.nightLevel || 0) * .5;
   grade.uniforms.speed.value = Math.min(1.5, Math.max(0, (Math.abs(vehicle?.speed || 0) - 25) / 40)) * (vehicle?.boosting ? 1.4 : 1);
   grade.uniforms.night.value = world.nightLevel || 0; grade.uniforms.time.value = (performance.now() % 100000) / 1000;
-  bloom.strength = .08 + (world.nightLevel || 0) * .3; bloom.threshold = .94 - (world.nightLevel || 0) * .08;
+  bloom.strength = (ULTRA ? .19 : .11) + (world.nightLevel || 0) * (ULTRA ? .42 : .3);
+  bloom.radius = ULTRA ? .62 : .5;
+  bloom.threshold = (ULTRA ? .82 : .9) - (world.nightLevel || 0) * .1;
 }
 
 /* ---------- Menus ---------- */
@@ -917,7 +983,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   document.body.classList.toggle('playing', id === null);
 }
-function menu() { ex.reset(); clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; world.rain = false; world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
+function menu() { ex.reset(); clearActors(); skids.clear(); heroes.forEach(h => h.group.visible = false); if (G.client) { G.client.group.removeFromParent(); G.client = null; } G.mode = 'menu'; G.wanted = 0; world.setWeather('clear'); world.time = 18.4; show('menu'); $('wallet').textContent = save.money; }
 function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; release(); show('pause'); }
 function resume() { G.mode = 'play'; release(); show(null); sound.init(); }
 function levels() {

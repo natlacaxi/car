@@ -62,9 +62,27 @@ export function buildCountry2(w, { mat, rnd }) {
     }
     const house = (lx, lz) => {
       const sx = rr(7, 11), sz = rr(6, 9), h = rr(4.5, 7), [x, z] = T(lx, lz);
-      B(walls[Math.floor(rnd() * 5)], sx, h, sz, x, h / 2, z, ang, true);
-      w.put(roofs[Math.floor(rnd() * 3)], new THREE.CylinderGeometry(0, Math.max(sx, sz) * .8, 3, 4), x, h + 1.5, z, ang + PI / 4, true);
-      so(x, z, Math.max(sx, sz) / 2 + .6, h);
+      const wall = walls[Math.floor(rnd() * 5)], roof = roofs[Math.floor(rnd() * 3)], trim = mat(0xf0e9dc), glass = mat(0x456b82, { roughness: .22, metalness: .18 }), door = mat(0x68452f), sill = mat(0xaaa397);
+      B(sill, sx + .45, .35, sz + .45, x, .2, z, ang, true);
+      B(wall, sx, h, sz, x, h / 2 + .35, z, ang, true);
+      // Façade avant : porte, encadrement et fenêtres en relief.
+      const front = sz / 2 + .045, doorX = -sx * .18;
+      B(door, 1.15, 2.45, .12, ...T(lx + doorX, lz + front), ang);
+      B(trim, 1.42, .16, .18, ...T(lx + doorX, lz + front), ang);
+      for (const wx of [-sx * .3, sx * .3]) {
+        B(trim, 1.35, 1.35, .16, ...T(lx + wx, lz + front), ang);
+        B(glass, 1.05, 1.05, .18, ...T(lx + wx, lz + front + .025), ang);
+        B(trim, 1.12, .09, .2, ...T(lx + wx, lz + front), ang);
+        B(trim, .09, 1.12, .2, ...T(lx + wx, lz + front), ang);
+        B(trim, 1.42, .14, .28, ...T(lx + wx, lz + front + .08), ang);
+      }
+      // Toiture à deux pans, faîtage et cheminée : silhouette moins générique.
+      const ridge = Math.max(sx, sz) * .72;
+      w.put(roof, new THREE.ConeGeometry(ridge, 3.2, 4), x, h + 1.95, z, ang + PI / 4, true);
+      B(mat(0x8b8175), .75, 2.1, .75, ...T(lx + sx * .3, lz - sz * .18), ang, true);
+      B(trim, 2.2, .22, 1.5, ...T(lx, lz + sz * .62), ang, true);
+      B(sill, 2.8, .25, 1.5, ...T(lx, lz + sz * .72), ang, true);
+      so(x, z, Math.max(sx, sz) / 2 + .8, h + 1);
     };
     for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) {
       const bx = (i + .5) * P, bz = (j + .5) * P;
