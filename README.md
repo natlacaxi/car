@@ -147,3 +147,16 @@ Moteur 3D : Three.js (licence MIT, voir vendor/THREE-LICENSE.txt).
 - Nouvelles textures `bark`, `leaves`, `carpaint`, `tire` (1k et 512) générées par `tools/bake_extra_textures.py`.
 - Le moteur, les missions et le tracé de la ville ne sont pas modifiés.
 - Cache hors ligne mis à jour en `talco-city-v27`.
+
+
+## Version 28 — Véhicules retravaillés
+
+- **Bus** type Heuliez GX : carrosserie dédiée, baies vitrées, deux portes doubles côté droit, bandeau de destination lumineux, climatisation de toit, rétroviseurs en bras, logos HEULIEZ, deux essieux.
+- **Camion** type Iveco S-Way : cabine haute avec calandre IVECO, pare-brise, becquet, feux de gabarit, caisse blanche nervurée, réservoirs, échappement vertical, trois essieux.
+- **Ambulance** type Iveco Daily : cabine et caisse haute, pare-brise incliné, damier rétro-réfléchissant, bandes rouges, étoile de vie, « SAMU / AMBULANCE » (inscription en miroir à l'avant), rampe lumineuse qui clignote toujours.
+- **Avion de ligne** type Airbus A320 (pilotable, piste de l'aéroport, aéroport régional et tarmac principal) : fuselage lisse, ailes en flèche avec saumons, réacteurs, dérive colorée, train d'atterrissage, livrée AIRBUS.
+- **Hélicoptère** type Airbus H145 : cabine vitrée, rotor de queue carénage « fenestron », rotor principal, patins.
+- **Bateaux** : yacht à moteur (cabine, fly, radar, pont en teck, balcon d'étrave) pour le bateau pilotable et les yachts du port.
+- Les dimensions de collision et la conduite ne changent pas ; seuls les modèles sont nouveaux.
+- Nouveaux fichiers : `js/vehicles27.js`, `js/craft27.js`. Peinture métallisée plus fine (moins de relief sur les grands panneaux).
+- Cache hors ligne : `talco-city-v28`.

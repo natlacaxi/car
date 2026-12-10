@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { applyWater } from './pbr.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { LOW } from './quality.js';
+import { buildYachtModel } from './craft27.js';
 
 export function buildDistricts(w, H) {
   const { mat, canvasTexture, grain, rnd, tree, node, LIMIT, awnings } = H;
@@ -182,13 +183,9 @@ export function buildDistricts(w, H) {
   box(white, 3, 2, 3, 300, 1.4, 396); mark('Port', 330, 392);
   const hullMats = [0x1f3a5f, 0xf4f4f4, 0x9b2226, 0x2a6f6a];
   const boats = [];
-  const yacht = (x, z, len, color, ry = 0) => {
+  const yacht = (x, z, len, color, ry = 0) => {       // v27 : même yacht que le bateau pilotable, à l'échelle demandée
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; S.add(g);
-    const add = (geo, m, y, zz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(0, y, zz); o.castShadow = true; g.add(o); return o; };
-    add(new THREE.BoxGeometry(len * .32, 1.7, len), mat(color), .3);
-    add(new THREE.ConeGeometry(len * .16, len * .3, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), mat(color), .3, len * .62).scale.set(1, .6, 1);
-    add(new THREE.BoxGeometry(len * .24, 1.4, len * .4), white, 1.8, -len * .08);
-    add(new THREE.CylinderGeometry(.08, .1, len * .7, 6), mat(0xdddddd), len * .38, len * .1);
+    const m = buildYachtModel({ hull: color, accent: color === 0x1f3a5f ? 0xf4f4f4 : 0x1f3a5f }); m.scale.setScalar(len / 13.2); g.add(m);
     boats.push({ g, base: 0, ph: rnd() * 6 });
   };
   yacht(252, 438, 14, 0xf4f4f4); yacht(282, 446, 18, 0x1f3a5f, .08); yacht(214, 440, 11, 0x9b2226, -.05); yacht(-18, 452, 13, 0xf4f4f4, .1);

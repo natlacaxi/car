@@ -1,23 +1,14 @@
 // Engins supplémentaires : hélicoptère, jet-ski, porte-conteneurs
 import * as THREE from 'three';
+import { buildHeliModel } from './craft27.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .4, metalness: .35, ...o });
 const add = (par, geo, m, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; par.add(me); return me; };
 
 export function buildHeli(scene, x, z, ry = 0, color = 0xd62839, trim = 0xf4f5f7) {
-  const g = new THREE.Group(), body = std(color), tr = std(trim), dk = std(0x1c2330, { metalness: .2 }), glass = std(0x2a4a66, { metalness: .9, roughness: .05, transparent: true, opacity: .75 });
-  add(g, new THREE.SphereGeometry(1.45, 20, 14), body, 0, 1.9, .3).scale.set(.95, .9, 1.55);
-  add(g, new THREE.SphereGeometry(1.25, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 2.05, 1.5).scale.set(.95, .85, 1.05);
-  add(g, new THREE.CylinderGeometry(.55, .22, 5.6, 12).rotateX(Math.PI / 2), body, 0, 2.2, -3.6);
-  add(g, new THREE.BoxGeometry(.14, 1.7, 1.3), tr, 0, 2.95, -6.2).rotation.x = .25; add(g, new THREE.BoxGeometry(2.4, .12, .9), tr, 0, 2.3, -5.9);
-  add(g, new THREE.CylinderGeometry(.3, .45, .9, 10), dk, 0, 3.55, -.2);
-  for (const s of [-1, 1]) { add(g, new THREE.CylinderGeometry(.06, .06, 4.2, 8).rotateX(Math.PI / 2), dk, s * 1.15, .35, .4); for (const zz of [-.7, 1.4]) add(g, new THREE.BoxGeometry(.08, 1.15, .08), dk, s * 1.0, .9, zz).rotation.z = s * .22; add(g, new THREE.BoxGeometry(.1, .5, 1.6), tr, s * 1.45, 1.9, .6); }
-  const rotor = new THREE.Group(); rotor.position.set(0, 4.05, -.2); g.add(rotor);
-  for (let k = 0; k < 4; k++) { const bl = add(rotor, new THREE.BoxGeometry(.32, .06, 4.8), dk, 0, 0, 2.4); bl.position.set(Math.sin(k * Math.PI / 2) * 2.4, 0, Math.cos(k * Math.PI / 2) * 2.4); bl.rotation.y = k * Math.PI / 2; }
-  const trotor = new THREE.Group(); trotor.position.set(.35, 2.95, -6.3); g.add(trotor);
-  for (let k = 0; k < 2; k++) { const bl = add(trotor, new THREE.BoxGeometry(.06, 1.7, .22), dk); bl.rotation.x = k * Math.PI / 2; }
+  const { g, rotors } = buildHeliModel(color, trim);      // v27 : type Airbus H145 (rotor de queue en fenestron)
   g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-  return { kind: 'heli', g, rotors: [rotor, trotor], x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 9, spin: 0 };
+  return { kind: 'heli', g, rotors, x, z, hd: ry, speed: 0, alt: 0, vy: 0, home: { x, z, hd: ry }, r: 9, spin: 0 };
 }
 
 export function buildJetski(scene, x, z, ry = 0, color = 0xff6b00) {

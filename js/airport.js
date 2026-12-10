@@ -1,5 +1,6 @@
 // Grand aéroport : terminal vitré, deuxième piste, tarmac, avions de ligne garés, balisage lumineux, héliport, citernes
 import * as THREE from 'three';
+import { airlinerParts } from './craft27.js';
 
 export function buildAirportPlus(w, { mat, canvasTexture }) {
   const AX = 1100, AZ = 250;
@@ -39,25 +40,8 @@ export function buildAirportPlus(w, { mat, canvasTexture }) {
 
   // Avions de ligne garés au tarmac (carlingue lisse, ailes en flèche, réacteurs, dérive colorée)
   const pal = [0x1d4ed8, 0xdc2626, 0x0f766e, 0x7c3aed];
-  const airliner = (x, z, ry, accent) => {
-    const body = M(0xf6f7f9, { roughness: .35, metalness: .3 }), acc = M(accent, { roughness: .4 }), dk = M(0x1c2330), engM = M(0xc9ced6, { metalness: .6, roughness: .3 });
-    const prof = [[.05, -19], [.6, -17.8], [1.5, -14], [2.3, -8], [2.7, 0], [2.7, 10], [2.3, 15], [1.5, 18.2], [.05, 19.6]].map(([r, y]) => new THREE.Vector2(r, y));
-    const parts = [[body, new THREE.LatheGeometry(prof, 20).rotateX(Math.PI / 2).translate(0, 3.2, 0)], [acc, new THREE.CylinderGeometry(2.72, 2.72, 3, 20, 1, true).rotateX(Math.PI / 2).translate(0, 3.2, 3)]];
-    const wing = new THREE.Shape(); wing.moveTo(0, 2.4); wing.lineTo(17, -4.5); wing.lineTo(17, -6.2); wing.lineTo(0, -3.8); wing.closePath();
-    for (const s of [-1, 1]) {
-      const wg = new THREE.ExtrudeGeometry(wing, { depth: .35, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 2.4, 1); if (s < 0) wg.scale(-1, 1, 1);
-      parts.push([body, wg]);
-      parts.push([engM, new THREE.CylinderGeometry(1.15, 1.0, 4.2, 14).rotateX(Math.PI / 2).translate(s * 7.2, 1.7, 1.8)]); parts.push([dk, new THREE.CylinderGeometry(.95, .95, .3, 14).rotateX(Math.PI / 2).translate(s * 7.2, 1.7, 3.95)]);
-      parts.push([acc, new THREE.BoxGeometry(.25, 2.2, 2).translate(s * 17, 3.2, -5.4)]);
-      const st = new THREE.Shape(); st.moveTo(0, 1.6); st.lineTo(6.5, -1.4); st.lineTo(6.5, -2.6); st.lineTo(0, -1.8); st.closePath();
-      const sg = new THREE.ExtrudeGeometry(st, { depth: .22, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 3.6, -16); if (s < 0) sg.scale(-1, 1, 1); parts.push([body, sg]);
-      for (let k = 0; k < 14; k++) parts.push([dk, new THREE.BoxGeometry(.06, .45, .6).translate(s * 2.72, 4.1, -9 + k * 1.2)]);
-      parts.push([dk, new THREE.CylinderGeometry(.5, .5, .5, 10).rotateZ(Math.PI / 2).translate(s * 2.2, .5, 2)]);
-    }
-    const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(0, 6.5); fin.lineTo(-3.4, 6.5); fin.lineTo(-6, 0); fin.closePath();
-    parts.push([acc, new THREE.ExtrudeGeometry(fin, { depth: .3, bevelEnabled: false }).translate(0, 0, -.15).rotateY(-Math.PI / 2).translate(0, 5.3, -12.4)]);
-    parts.push([dk, new THREE.BoxGeometry(2, .7, 2.2).translate(0, 4.3, 17)]); parts.push([dk, new THREE.CylinderGeometry(.35, .35, .5, 10).rotateZ(Math.PI / 2).translate(0, .4, 14)]);
-    for (const [m, g] of parts) w.put(m, g, x, 0, z, ry, true);
+  const airliner = (x, z, ry, accent) => {           // v27 : même modèle que l'avion pilotable, à l'échelle d'un A320 (≈ 38 m)
+    for (const { geo, mat: pm } of airlinerParts({ accent }).parts) { geo.scale(1.45, 1.45, 1.45); w.put(pm, geo, x, 0, z, ry, true); }
     S(x - 20, x + 20, z - 20, z + 20, 12);
   };
   [-69, -23, 23, 69].forEach((dx, i) => airliner(AX + dx, AZ + 150, Math.PI, pal[i]));

@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Car } from './entities.js';
 import { LOW } from './quality.js';
 import { applyPBR, applyBark, applyLeaves } from './pbr.js';
+import { airlinerParts } from './craft27.js';
 
 export function buildCountry2(w, { mat, rnd }) {
   const out = { landmarks: [] }, S = w.scene, rr = (a, b) => a + rnd() * (b - a), roads = (w.countryRoads ||= []), PI = Math.PI;
@@ -117,9 +118,9 @@ export function buildCountry2(w, { mat, rnd }) {
     for (let i = 0; i < 8; i++) { B(white, 1.2, .08, 14, ax - 250, .08, az - 14 + i * 4); B(white, 1.2, .08, 14, ax + 250, .08, az - 14 + i * 4); }
     for (const hx of [-130, 0, 130]) { B(mat(0x8b929c, { metalness: .4 }), 44, 14, 26, ax + hx, 7, az + 85, 0, true); B(dark, 24, 11, .4, ax + hx, 5.6, az + 71.8); so(ax + hx, az + 85, 23, 14); }
     C(mat(0xf2f2f2), 2.5, 3.2, 28, ax + 170, 14, az + 40, 12, true); B(mat(0x7aa7c7, { metalness: .8, roughness: .1 }), 11, 4, 11, ax + 170, 30, az + 40); B(dark, 13, .8, 13, ax + 170, 32.4, az + 40); so(ax + 170, az + 40, 3.5, 30);
-    const fus = new THREE.CylinderGeometry(1.5, 1.2, 15, 12).rotateZ(PI / 2);
-    for (const px of [-60, 20, 100]) { const x = ax + px, z = az + 48;
-      w.put(mat(0xf2f2f2), fus, x, 2.4, z, 0, true); B(mat(0x2f4b8f), 3, .4, 24, x, 2.3, z, 0, true); B(mat(0x2f4b8f), 2.2, 4, .4, x - 6.8, 4.5, z); B(mat(0x2f4b8f), 2, .3, 7, x - 6.8, 3.2, z); so(x, z, 6, 4); }
+    [0x2f4b8f, 0xb91c1c, 0x0f766e].forEach((accent, i) => { const x = ax + [-60, 20, 100][i], z = az + 48;       // v27 : avions de ligne type Airbus A320
+      for (const { geo, mat: pm } of airlinerParts({ accent }).parts) w.put(pm, geo, x, 0, z, PI / 2, true);
+      so(x, z, 6, 4); });
     out.landmarks.push({ name: 'Aéroport', x: ax, z: az });
   }
   // ---------- Arbres (pins et feuillus) ----------
