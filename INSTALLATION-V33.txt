@@ -1,0 +1,12 @@
+GTA TALCO v33 — ULTRA GRAPHICS
+
+IMPORTANT : le projet est réparti en 3 archives ZIP de moins de 25 Mo chacune.
+1. Crée un dossier vide nommé GTA-Talco-v33.
+2. Extrais successivement les 3 archives dans CE MÊME dossier.
+3. Accepte la fusion des dossiers talco-city lorsque le système le demande.
+4. Héberge le dossier talco-city sur un serveur HTTP/HTTPS (GitHub Pages convient).
+5. Ouvre le jeu, va dans Options > Graphismes > ULTRA – détails maximum.
+6. Recharge le jeu après le changement de qualité.
+
+Le mode Auto active aussi Ultra sur les grands écrans tactiles. Sur téléphone,
+Auto garde un profil plus léger. Si le jeu ralentit, choisis Élevé ou Auto.

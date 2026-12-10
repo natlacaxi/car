@@ -1,2 +1,2 @@
-// Numéro de version affiché sur l'écran d'accueil
-export const VERSION = 28;
+// Version du jeu
+export const VERSION = 39;

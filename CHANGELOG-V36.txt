@@ -1,0 +1,18 @@
+GTA TALCO v36 — DYNAMIC RAIN & WET WORLD
+
+Nouveautés :
+- Flaques procédurales instanciées sur la chaussée, visibles uniquement pendant la pluie.
+- Matériau de flaque physique avec clearcoat, faible rugosité et transparence.
+- Asphalte et variantes de routes qui deviennent progressivement plus sombres et réfléchissants sous la pluie, puis reviennent progressivement à leur état sec.
+- Densité de flaques adaptée au profil : 36 en LOW, 90 en standard, 150 en ULTRA.
+- Géométrie de flaques partagée et instanciée pour limiter les appels de rendu.
+- Version et cache du service worker mis à jour en v36.
+
+Installation :
+Extraire toutes les archives v36 dans un seul dossier en fusionnant talco-city.
+Héberger le dossier sur HTTP/HTTPS, puis recharger le jeu.
+La météo doit être réglée sur pluie pour voir les flaques et la chaussée mouillée.
+
+Contrôles :
+Syntaxe JavaScript, imports locaux, présence des textures v35 et intégrité des archives.
+Le rendu réel et les performances doivent encore être validés dans un navigateur sur l'appareil cible.

@@ -1,0 +1,13 @@
+GTA TALCO v36 — INSTALLATION
+
+Le projet dépasse 25 Mo par archive lorsqu'il est réparti en seulement deux ZIP.
+Il est donc fourni en 3 parties, chacune sous 25 Mo.
+
+1. Télécharge les trois archives v36.
+2. Crée un dossier GTA-Talco-v36.
+3. Extrais les trois archives successivement dans ce même dossier.
+4. Fusionne les dossiers talco-city.
+5. Héberge le dossier talco-city sur HTTP/HTTPS.
+6. Lance le jeu et active la météo pluie pour observer les nouvelles flaques et routes mouillées.
+
+Si une ancienne version apparaît, ferme complètement l'onglet ou l'application et recharge le site.

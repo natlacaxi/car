@@ -1,0 +1,23 @@
+GTA TALCO — VERSION 38
+REFONTE INTERCONTINENTAL — CARTE ÉTENDUE
+
+NOUVEAUTÉS
+- Extension de la carte avec quatre grands districts satellites reliés au centre historique.
+- District industriel : usines, entrepôts, cheminées, conteneurs et voies larges.
+- District universitaire : bâtiments de campus, places et espaces arborés.
+- District résidentiel : ensembles d'habitation, rues calmes et parcs.
+- District aéroportuaire/logistique : bâtiments modernes, tours de contrôle et infrastructures.
+- Quatre grands axes routiers sur ponts, avec piles, garde-corps et balisage lumineux.
+- Nouvelles rues locales, trottoirs, îlots urbains, bâtiments, fenêtres et équipements de toiture.
+- Nouveaux points d'intérêt ajoutés à la liste des repères.
+- Limite de déplacement ajustée pour permettre d'explorer les extensions.
+- Les effets météo de la v37 restent présents dans cette version.
+
+EXPLORATION
+- Les nouveaux quartiers sont situés au nord, sud, est et ouest de la ville principale.
+- Suivre les grandes routes/ponts pour rejoindre les nouveaux districts.
+
+PERFORMANCES
+- Les éléments statiques utilisent des matériaux partagés et la fusion de géométries existante.
+- Les bâtiments et arbres ajoutent des collisions.
+- Le coût réel dépend de l'appareil et doit être mesuré en jeu.

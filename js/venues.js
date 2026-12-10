@@ -54,14 +54,33 @@ export function createVenues({ scene, world, save, persist, toast, sound, G, get
     for (let i = 0; i < 6; i++) box(M(0x1b1d22, { metalness: .6 }), 2.4, .2, .3, cx - 12 + i * 4.8, 3 + (i % 2) * .6, cz + 10.2);
     const keeper = person(0x7a2222, cx, cz + 7, 0); live.push(dt => { const p = getPlayer(); keeper.cap = Math.atan2(p.x - keeper.x, p.z - keeper.z); keeper.animate(dt, 0); });
     const items = [
-      [-9, '💣 3 bombes (300 $)', 300, () => { save.bombs = (save.bombs ?? 3) + 3; }, null],
+      [-9, '💣 Bombes · 100 $ / unité', 100, () => {
+        const raw = window.prompt(`Combien de bombes veux-tu acheter ?\nStock actuel : ${save.bombs ?? 3}\nPrix unitaire : 100 $`, '3');
+        if (raw === null) return false;
+        const qty = Number(raw.trim());
+        if (!Number.isSafeInteger(qty) || qty < 1 || qty > 999) { toast('Quantité invalide (1 à 999).'); return false; }
+        const total = qty * 100;
+        if (!Number.isSafeInteger(total)) { toast('Montant invalide.'); return false; }
+        if (save.money < total) { toast(`Fonds insuffisants : ${total} $ nécessaires.`); return false; }
+        if (!window.confirm(`Confirmer l’achat ?\n\n${qty} bombe(s) × 100 $ = ${total} $\nStock après achat : ${(save.bombs ?? 3) + qty}\nSolde après achat : ${save.money - total} $`)) return false;
+        save.bombs = (save.bombs ?? 3) + qty;
+        save.money -= total;
+        return true;
+      }, null],
       [0, '🦺 Gilet pare-balles (500 $)', 500, () => { save.vest = true; }, () => save.vest],
       [9, '🔫 Pistolet tuné (700 $)', 700, () => { save.gun2 = true; }, () => save.gun2]];
     for (const [dx, text, price, give, owned] of items) {
       box(M(0x8b929c, { metalness: .6 }), 2.4, 1.1, 1.6, cx + dx, .55, cz - 1.5); solid(cx + dx - 1.2, cx + dx + 1.2, cz - 2.3, cz - .7, 1.2);
       label(text.replace(/ \(.*/, ''), cx + dx, 3, cz - 1.5);
       spots.push({ x: cx + dx, z: cz - 1.5, r: 3.2, text: () => owned?.() ? 'Déjà acheté' : `Acheter ${text}`,
-        act: () => { if (owned?.()) return toast('Tu l’as déjà'); if (save.money < price) return toast('Pas assez d’argent'); save.money -= price; give(); persist(); sound.coin(); toast('✅ Acheté !'); } });
+        act: () => {
+          if (owned?.()) return toast('Tu l’as déjà');
+          // Les bombes gèrent leur quantité et leur total dans leur propre transaction.
+          // Ne pas appliquer ensuite le prix forfaitaire de 100 $ une seconde fois.
+          if (dx === -9) { if (give() === false) return; persist(); sound.coin(); toast(`💣 Achat enregistré · Stock : ${save.bombs ?? 3}`); return; }
+          if (save.money < price) return toast('Pas assez d’argent');
+          save.money -= price; give(); persist(); sound.coin(); toast('✅ Acheté !');
+        } });
     } }
 
   // ---- Club de pole dance ----
