@@ -1,5 +1,5 @@
-## GTA Talco V39 — corrections et sons d'effets
-Voir CHANGELOG-V39.txt. Les 3 archives forment un seul jeu : extraire dans le même dossier.
+## GTA Talco V40 — carte agrandie, fluidité, corrections et sons d'effets
+Voir CHANGELOG-V40.txt (et CHANGELOG-V39.txt). Les 3 archives forment un seul jeu : extraire dans le même dossier.
 
 ## GTA Talco V32 — environnement et campagne
 

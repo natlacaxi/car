@@ -74,7 +74,7 @@ export class World {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
     this.solids = new Map();      // obstacles rangés par bloc
-    this.blocks = []; this.limit = 1550; this.tickers = []; this.countryRoads = []; this.lakes = []; this.rails = []; this.heightAt = () => 0; this.trainHit = () => false;             // rectangles de trottoir, pour les passants
+    this.blocks = []; this.limit = 2350; this.chunks = []; this.tickers = []; this.countryRoads = []; this.lakes = []; this.rails = []; this.heightAt = () => 0; this.trainHit = () => false;             // rectangles de trottoir, pour les passants
     this.time = 10; this.rain = false; this.weather = 'clear'; this.stormClock = 0; this.lightning = 0; this.thunderPulse = false; this.weatherBlend = 0;
     this.batches = new Map();     // géométries fusionnées par matière (beaucoup plus rapide)
     this.build();
@@ -208,12 +208,14 @@ export class World {
       const zones = new Map();
       for (const g of list) {
         g.computeBoundingBox(); const b = g.boundingBox;
-        const k = b.max.x - b.min.x > 200 ? 'all' : (b.min.x < 0 ? 'o' : 'e') + (b.min.z < 0 ? 'n' : 's');
+        // v40 : ville = 4 quartiers comme avant ; campagne = carrés de 400 m (la carte graphique ignore ce qui est loin ou hors champ)
+        const k = b.max.x - b.min.x > 200 ? 'all' : (Math.abs(b.min.x) < 470 && Math.abs(b.min.z) < 470) ? (b.min.x < 0 ? 'o' : 'e') + (b.min.z < 0 ? 'n' : 's') : `c${Math.floor(b.min.x / 400)}_${Math.floor(b.min.z / 400)}`;
         if (!zones.has(k)) zones.set(k, []); zones.get(k).push(g);
       }
-      for (const geos of zones.values()) {
+      for (const [zk, geos] of zones) {
         const m = new THREE.Mesh(mergeGeometries(geos), material);
         m.castShadow = shadow; m.receiveShadow = true; this.scene.add(m);
+        if (zk[0] === 'c') { m.geometry.computeBoundingSphere(); this.chunks.push(m); }
         geos.forEach(g => g.dispose());
       }
     }
@@ -257,7 +259,7 @@ export class World {
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(size + 90, size + 90).rotateX(-Math.PI / 2), (this.sandMat = new THREE.MeshStandardMaterial({ map: sandMap })));
     applyPBR(this.sandMat, 'sand', { repeat: 60, normal: .8 }).catch(() => {});
     sand.position.y = -.08;
-    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f6f9e, roughness: .08, metalness: .65 }));
+    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(5600, 5600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f6f9e, roughness: .08, metalness: .65 }));
     this.sea.position.y = -.6; this.scene.add(this.sea);
 
     // Marquages au sol et plaques d'égout
@@ -596,6 +598,11 @@ export class World {
     if (this.weather === 'storm') this.nextLightning = 3 + rnd() * 7;
   }
   update(dt, focus) {
+    // v40 : les morceaux de campagne entièrement noyés dans le brouillard ne sont pas dessinés (rendu identique)
+    if (focus && this.chunks.length && (this._cull = ((this._cull || 0) + 1) % 6) === 0) {
+      const far = (this.scene.fog ? this.scene.fog.far : 600) + 140, fx = focus.x, fz = focus.z;
+      for (const m of this.chunks) { const s = m.geometry.boundingSphere; m.visible = Math.hypot(fx - s.center.x, fz - s.center.z) - s.radius < far; }
+    }
     this.thunderPulse = false;
     this.weatherBlend = THREE.MathUtils.damp(this.weatherBlend, this.rain ? 1 : 0, 1.8, dt);
     this.time = (this.time + dt / 25) % 24;

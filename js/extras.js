@@ -11,7 +11,7 @@ const FLOORS = [.3, 7, 14, 21], ROOF = 28, R = 13.5;
 // Construit la campagne : routes sinueuses dans tous les sens, villages, forêts, champs
 export function buildCountry(w, { mat, rnd, node }) {
   const S = w.scene, asphalt = w.roadMat, line = mat(0xdedede);
-  const grass = new THREE.MeshStandardMaterial({ color: 0x5a9a43, roughness: 1 }), N = 1650, M = 424;
+  const grass = new THREE.MeshStandardMaterial({ color: 0x5a9a43, roughness: 1 }), N = 2450, M = 424;
   for (const [x0, x1, z0, z1] of [[-N, N, -N, -M], [-N, -M, -M, M], [M, N, -M, M], [-N, -M, M, N], [M, N, M, N]]) {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), grass);
     g.position.set((x0 + x1) / 2, -.09, (z0 + z1) / 2); g.receiveShadow = true; S.add(g);
@@ -52,7 +52,7 @@ export function buildCountry(w, { mat, rnd, node }) {
     w.addSolid(x - .4, x + .4, z - .4, z + .4, 3);
   }
   const crops = [mat(0xd8b84a), mat(0x8a6a3c), mat(0x7ab24a), mat(0xb59a3b)];
-  for (let i = 0; i < 70; i++) { const x = (rnd() - .5) * 3000, z = (rnd() - .5) * 3000; if (free(x, z)) w.put(crops[i % 4], new THREE.BoxGeometry(40 + rnd() * 50, .05, 30 + rnd() * 40), x, .02, z, rnd() * 3); }
+  for (let i = 0; i < 150; i++) { const x = (rnd() - .5) * 4500, z = (rnd() - .5) * 4500; if (free(x, z)) w.put(crops[i % 4], new THREE.BoxGeometry(40 + rnd() * 50, .05, 30 + rnd() * 40), x, .02, z, rnd() * 3); }
 }
 
 export function createExtras({ scene, world, particles, sound, G, save, persist, toast, getPlayer, damage, walkers, setWanted, dist, giveCar }) {
@@ -268,7 +268,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     const h = state.heli; state.hd -= ctl.x * 1.6 * dt; state.sp += (ctl.y * 45 - state.sp) * Math.min(1, dt * 1.2);
     state.alt = Math.max(state.groundAt(h.position) + .2, state.alt + ((ctl.brake ? 14 : 0) - (ctl.boost ? 14 : 0)) * dt);
     h.position.x += Math.sin(state.hd) * state.sp * dt; h.position.z += Math.cos(state.hd) * state.sp * dt; h.position.y = state.alt;
-    h.position.x = Math.max(-1600, Math.min(1600, h.position.x)); h.position.z = Math.max(-1600, Math.min(1600, h.position.z));
+    h.position.x = Math.max(-2350, Math.min(2350, h.position.x)); h.position.z = Math.max(-2350, Math.min(2350, h.position.z));
     h.rotation.set(-state.sp * .004, state.hd, 0, 'YXZ'); G.footCam = state.hd; Object.assign(P(), { x: h.position.x, z: h.position.z, y: state.alt + 2, cap: state.hd, vy: 0 });
   };
   state.update = dt => {

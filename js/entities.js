@@ -143,7 +143,38 @@ function getTireMat() {
 const flameGeo = new THREE.ConeGeometry(.13, 1.3, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -.65);
 const flameMat = new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false });
 const GEARS = [0, .17, .31, .47, .64, .82, 1.02];
+// v39 : détails de roue partagés entre tous les véhicules (même rendu, moins de mémoire et d'appels de dessin)
+const wheelGeo = (() => {
+  const c = {};
+  return {
+    disc: () => c.disc ||= new THREE.CylinderGeometry(.255, .255, .035, LOW ? 16 : 28),
+    caliper: () => c.caliper ||= new THREE.BoxGeometry(.09, .22, .14),
+    sidewall: () => c.sidewall ||= new THREE.TorusGeometry(.355, .012, 5, 24),
+    bolts: () => c.bolts ||= mergeGeometries([0, 1, 2, 3, 4].map(i => { const a = i * Math.PI * 2 / 5; return new THREE.SphereGeometry(.025, 7, 6).translate(.235, Math.sin(a) * .19, Math.cos(a) * .19); })),
+  };
+})();
+// Les petites pièces fixes de la carrosserie (rétros, joints, plaques…) sont fusionnées par matériau.
+function mergeBodyDetails(body) {
+  const buckets = new Map();
+  for (const m of body.children) {
+    if (!m.isMesh || m.isInstancedMesh || Array.isArray(m.material) || !m.visible || m.renderOrder || m.geometry.attributes.position.count > 300) continue;
+    const key = `${m.material.uuid}|${+m.castShadow}${+m.receiveShadow}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(m);
+  }
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    let geos = list.map(m => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+    if (new Set(geos.map(g => !!g.index)).size > 1) geos = geos.map(g => g.index ? g.toNonIndexed() : g);
+    const merged = mergeGeometries(geos);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, list[0].material); mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow;
+    for (const m of list) body.remove(m);
+    body.add(mesh);
+  }
+}
 export class Car {
+  static lodX = 0; static lodZ = 0;
   constructor(scene, type, x = 0, z = 0, cap = 0, color) {
     this.type = type; this.spec = MODELS[type];
     Object.assign(this, { x, z, cap, vx: 0, vz: 0, speed: 0, steer: 0, yaw: 0, gas: 0, gear: 1, rpm: .15, shift: 0, health: 100, nitro: 100, slip: 0, y: 0, vy: 0, tilt: 0, air: 0, knock: null });
@@ -191,24 +222,20 @@ export class Car {
     const layout = g.wheels || (type === 'moto' ? [[0, 1], [0, -1]] : [[-1, 1], [1, 1], [-1, -1], [1, -1]]).map(([sx, sz]) => ({ x: sx * (w / 2 - .12), z: sz * g.wz, s: 1, y: .47 }));
     for (const { x: wx, z: wz, s: ws, y: wyy } of layout) {
       const pivot = new THREE.Group(), wheel = new THREE.Group(); wheel.userData.r = .47 * ws;
+      const fine = new THREE.Group(); wheel.userData.fine = fine; wheel.add(fine);   // v39 : petits détails (disque, étrier, boulons), dessinés seulement de près
       pivot.position.set(wx, wyy, wz); if (ws !== 1) pivot.scale.setScalar(ws); this.group.add(pivot); pivot.add(wheel);
       const t = new THREE.Mesh(tireGeo, getTireMat()); t.castShadow = true; wheel.add(t);
       wheel.add(new THREE.Mesh(rimGeo, mat(type === 'bolide' ? 0xd6b25e : 0xc7ced8, { metalness: .95, roughness: .25 })));
       // Frein à disque et boulons de jante : petits éléments réels, partagés entre les véhicules.
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(.255, .255, .035, LOW ? 16 : 28), mat(0x737b84, { metalness: .92, roughness: .34 }));
-      disc.rotation.z = Math.PI / 2; disc.position.x = .205; wheel.add(disc);
+      const disc = new THREE.Mesh(wheelGeo.disc(), mat(0x737b84, { metalness: .92, roughness: .34 }));
+      disc.rotation.z = Math.PI / 2; disc.position.x = .205; fine.add(disc);
       // v34 : étrier de frein coloré et liseré de flanc sur chaque roue.
       const caliperMat = mat(type === 'sport' || type === 'bolide' ? 0xc52c35 : 0x343b43, { metalness: .52, roughness: .38 });
-      const caliper = new THREE.Mesh(new THREE.BoxGeometry(.09,.22,.14),caliperMat);
-      caliper.position.set(.235,.08,.19); wheel.add(caliper);
-      const sidewall = new THREE.Mesh(new THREE.TorusGeometry(.355,.012,5,24),mat(0x303238,{roughness:.92}));
-      sidewall.rotation.y=Math.PI/2; sidewall.position.x=.245; wheel.add(sidewall);
-      const boltMat = mat(0xd9dee5, { metalness: .95, roughness: .22 });
-      for (let bi = 0; bi < 5; bi++) {
-        const a = bi * Math.PI * 2 / 5;
-        const bolt = new THREE.Mesh(new THREE.SphereGeometry(.025, 7, 6), boltMat);
-        bolt.position.set(.235, Math.sin(a) * .19, Math.cos(a) * .19); wheel.add(bolt);
-      }
+      const caliper = new THREE.Mesh(wheelGeo.caliper(),caliperMat);
+      caliper.position.set(.235,.08,.19); fine.add(caliper);
+      const sidewall = new THREE.Mesh(wheelGeo.sidewall(),mat(0x303238,{roughness:.92}));
+      sidewall.rotation.y=Math.PI/2; sidewall.position.x=.245; fine.add(sidewall);
+      fine.add(new THREE.Mesh(wheelGeo.bolts(), mat(0xd9dee5, { metalness: .95, roughness: .22 })));   // 5 boulons en une seule pièce
       this.wheels.push(wheel); if (wz > 0 && !(g.wheels && wz < g.wz - .5)) this.fronts.push(pivot);
     }
     this.flames = new THREE.Group(); this.flames.visible = false; this.body.add(this.flames);
@@ -217,6 +244,7 @@ export class Car {
     }
     const blob = new THREE.Mesh(blobGeo, blobMat); this.blob = blob; blob.scale.set(w * 1.45, 1, l * 1.3); blob.position.y = .04; this.group.add(blob);
     const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(0, .07, l / 2 + 7.5); this.group.add(beam);
+    mergeBodyDetails(this.body);
     this.sync(0);
   }
   /* Conduite : boîte automatique, braquage selon la vitesse, adhérence limitée, dérapage */
@@ -357,6 +385,9 @@ export class Car {
   }
   damage(force) { this.health = Math.max(0, this.health - Math.max(0, force - 7) * .9); }
   sync(dt) {
+    // Détails de roue : visibles à moins de 50 m de la caméra (invisibles au-delà, à cette distance ils font moins d'un pixel)
+    const ddx = this.x - Car.lodX, ddz = this.z - Car.lodZ, near = ddx * ddx + ddz * ddz < 2500;
+    if (near !== this.fineOn) { this.fineOn = near; for (const wl of this.wheels) wl.userData.fine.visible = near; }
     this.group.position.set(this.x, this.y, this.z); this.group.rotation.order = 'YXZ';
     this.group.rotation.y = this.cap; this.group.rotation.x = this.tilt;
     this.body.position.y += (0 - this.body.position.y) * Math.min(1, 9 * dt);
