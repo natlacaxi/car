@@ -1,9 +1,12 @@
 // GTA TALCO v38 — quatre grandes zones urbaines reliées à la ville principale.
 import * as THREE from '../vendor/three.module.js';
+import { createBatcher } from './batch.js';
 
 export function buildContinents(w, H) {
   const { mat, rnd } = H;
-  const S = w.scene, landmarks = [];
+  const landmarks = [];
+  // v39 : éléments statiques fusionnés par matériau et par carré de 160 m (voir batch.js)
+  const S = createBatcher(w.scene);
   const asphalt = w.roadMat;
   const concrete = mat(0x777b80, { roughness: .94 });
   const sidewalk = mat(0xb8b6ae, { roughness: .96 });
@@ -84,7 +87,6 @@ export function buildContinents(w, H) {
       const px = horizontal ? sign * p : 0, pz = horizontal ? 0 : sign * p;
       const pile = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 8, 8), concrete);
       pile.position.set(px, -4, pz); S.add(pile);
-      const lamp = new THREE.PointLight(0xffdca0, .45, 28); lamp.position.set(px, 5, pz); S.add(lamp);
     }
   }
 
@@ -153,5 +155,6 @@ export function buildContinents(w, H) {
     for (const s of [-17, 17]) box(metal, ox + s, 6, signZ, .8, 12, .8);
     landmarks.push({ name: zone.title, x: ox, z: oz });
   }
+  S.flush();
   return { landmarks, zones };
 }

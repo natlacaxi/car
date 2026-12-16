@@ -1,8 +1,11 @@
 // V29 — couche de détails urbains procéduraux (géométrie réelle, pas des images plaquées)
 import * as THREE from '../vendor/three.module.js';
+import { createBatcher } from './batch.js';
 
 export function buildVisualUpgrade(world) {
-  const scene = world.scene;
+  const realScene = world.scene;
+  const scene = createBatcher(realScene);   // v39 : objets statiques fusionnés (les oiseaux, animés, passent directement)
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe6ad }), soilMat = new THREE.MeshStandardMaterial({ color: 0x382d24, roughness: .8 });
   const mat = (color, roughness = .8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const trunkMat = mat(0x65432d), leafMats = [mat(0x315d38), mat(0x477b43), mat(0x6d9148)];
   const stone = mat(0xaaa69c), darkMetal = mat(0x252a30, .48, .72), wood = mat(0x805b3b), glass = new THREE.MeshPhysicalMaterial({ color: 0x8bc4d8, roughness: .12, metalness: .35, transparent: true, opacity: .48 });
@@ -27,7 +30,7 @@ export function buildVisualUpgrade(world) {
   };
   const planter = (x,z,ry=0) => {
     box(1.7,.48,1.15,x,.24,z,stone,ry);
-    const soil=mat(0x382d24); box(1.5,.06,.95,x,.5,z,soil,ry);
+    box(1.5,.06,.95,x,.5,z,soilMat,ry);
     for(let i=0;i<5;i++){
       const a=i*1.25, px=x+Math.cos(a)*.38, pz=z+Math.sin(a)*.25;
       const bush=add(sphere,leafMats[i%3],px,.82+(i%2)*.12,pz); bush.scale.set(.32,.4,.32);
@@ -41,7 +44,7 @@ export function buildVisualUpgrade(world) {
   const lamp = (x,z,ry=0) => {
     add(cylinder(.07,.11,5.2,8),darkMetal,x,2.6,z);
     box(.85,.09,.12,x,5.12,z,darkMetal,ry);
-    const bulb= new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xffe6ad}));
+    const bulb= new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),bulbMat);
     bulb.position.set(x+Math.sin(ry)*.38,5.02,z+Math.cos(ry)*.38); scene.add(bulb);
   };
   const bollard = (x,z) => { add(cylinder(.12,.17,.72,8),darkMetal,x,.36,z); add(new THREE.TorusGeometry(.13,.035,5,10),stone,x,.57,z); };
@@ -169,5 +172,6 @@ export function buildVisualUpgrade(world) {
     birds.push({g,phase:i*.8,baseY:g.position.y});
   }
   let elapsed=0;
+  scene.flush();
   return { update(dt){ elapsed+=dt; for(const b of birds){ b.g.position.x+=dt*3.2; if(b.g.position.x>260)b.g.position.x=-260; b.g.position.y=b.baseY+Math.sin(elapsed*3+b.phase)*.65; b.g.rotation.y=Math.sin(elapsed*.35+b.phase)*.12; b.g.children[0].rotation.z=Math.sin(elapsed*8+b.phase)*.22; } } };
 }

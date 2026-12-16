@@ -12,14 +12,16 @@ export function buildEnvironment(w, { mat, rnd }) {
     const dx=x2-x1, dz=z2-z1, l=dx*dx+dz*dz || 1, t=Math.max(0,Math.min(1,((x-x1)*dx+(z-z1)*dz)/l));
     return Math.hypot(x-(x1+t*dx),z-(z1+t*dz)) < clearance + width*.5;
   });
-  const townCenters = [[-1250,-1150],[-1200,-400],[-1250,1000],[-960,-1280],[560,-1250],[1250,-1150],[1300,-250],[1280,1150],[-1000,1350],[960,1400],[-1200,150]];
+  const townCenters = [[-1250,-1150],[-1200,-400],[-1250,1000],[-960,-1280],[560,-1250],[1250,-1150],[1300,-250],[1280,1150],[-1000,1350],[960,1400],[-1200,150],[-1900,-1750],[-1900,450],[-1900,1500],[1900,-1750],[1900,600],[1900,1600],[-600,-1950],[1000,1950]];
   const nearTown = (x,z) => townCenters.some(([tx,tz]) => Math.hypot(x-tx,z-tz)<190);
-  const valid = (x,z) => !(Math.abs(x)<450 && Math.abs(z)<450) && Math.abs(x)<1500 && Math.abs(z)<1500 && !nearRoad(x,z,34) && !nearTown(x,z) && !w.lakes?.some(([lx,lz,r])=>Math.hypot(x-lx,z-lz)<r+35) && !(w.mountain && Math.hypot(x-w.mountain.x,z-w.mountain.z)<w.mountain.R*1.08);
+  const valid = (x,z) => !(Math.abs(x)<450 && Math.abs(z)<450) && Math.abs(x)<2250 && Math.abs(z)<2250 && !nearRoad(x,z,34) && !nearTown(x,z) && !w.lakes?.some(([lx,lz,r])=>Math.hypot(x-lx,z-lz)<r+35) && !(w.mountain && Math.hypot(x-w.mountain.x,z-w.mountain.z)<w.mountain.R*1.08);
 
   // Champs en parcelles irrégulières : sol, sillons parallèles et bordures.
   const fields = [
     [850,520,112,76, .25], [-850,760,105,68,-.35], [1050,-560,120,72,.5], [-1050,-720,92,62,-.6],
-    [420,1120,95,66,.15], [-520,1120,110,70,-.2], [1120,820,100,64,.4], [-1180,420,90,58,-.4]
+    [420,1120,95,66,.15], [-520,1120,110,70,-.2], [1120,820,100,64,.4], [-1180,420,90,58,-.4],
+    [1600,-1000,115,72,.3], [-1650,-600,105,66,-.5], [1700,900,120,70,-.4], [-1700,900,100,66,.5],
+    [-1000,1750,110,70,.2], [560,1750,100,66,.3], [-1000,-1650,110,70,.3], [1300,-1700,115,70,-.2]
   ];
   for (const [cx,cz,fw,fh,angle] of fields) {
     if (!valid(cx,cz)) continue;
@@ -50,8 +52,8 @@ export function buildEnvironment(w, { mat, rnd }) {
   // Haies, bosquets et petits rochers le long des parcelles et chemins secondaires.
   const shrubM=[mat(0x365c2c),mat(0x47713a),mat(0x6a843d)];
   const shrubGeo=new THREE.IcosahedronGeometry(1,1), rockGeo=new THREE.DodecahedronGeometry(1,0);
-  for(let i=0,n=LOW?100:230;i<n;i++) {
-    const x=rr(-1480,1480),z=rr(-1480,1480); if(!valid(x,z)) continue;
+  for(let i=0,n=LOW?200:460;i<n;i++) {
+    const x=rr(-2230,2230),z=rr(-2230,2230); if(!valid(x,z)) continue;
     const y=ground(x,z), scale=rr(1.1,2.7), shrub=new THREE.Mesh(shrubGeo,shrubM[Math.floor(rnd()*shrubM.length)]);
     shrub.position.set(x,y+scale*.55,z); shrub.scale.set(scale,scale*.72,scale*.9); shrub.rotation.y=rr(0,6.28); shrub.castShadow=!LOW; shrub.receiveShadow=true; S.add(shrub);
     if(i%5===0) { const rock=new THREE.Mesh(rockGeo,stone); rock.position.set(x+rr(-3,3),y+.45,z+rr(-3,3)); rock.scale.set(rr(.5,1.7),rr(.35,.9),rr(.6,1.4)); rock.rotation.set(rr(-.3,.3),rr(0,6.28),rr(-.3,.3)); rock.castShadow=true; S.add(rock); }
@@ -59,7 +61,7 @@ export function buildEnvironment(w, { mat, rnd }) {
 
   // Poteaux électriques ruraux avec traverses et câbles segmentés (sans collisions gênantes).
   const poleMat=woodDark, wireMat=new THREE.MeshStandardMaterial({color:0x25282b,roughness:.7,metalness:.25});
-  const lines=[[-1420,-250,1420,-250],[-250,-1420,-250,1420],[600,-1400,600,1400]];
+  const lines=[[-2200,-250,2200,-250],[-250,-2200,-250,2200],[600,-2150,600,2150]];
   for(const [x1,z1,x2,z2] of lines) {
     const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),count=Math.floor(len/115),ux=dx/len,uz=dz/len;
     const poles=[];
