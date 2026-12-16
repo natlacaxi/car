@@ -12,7 +12,7 @@ export function buildCountry2(w, { mat, rnd }) {
   const B = (m, sx, sy, sz, x, y, z, ry = 0, sh = false) => w.put(m, new THREE.BoxGeometry(sx, sy, sz), x, y, z, ry, sh);
   const C = (m, rt, rb, h, x, y, z, seg = 8, sh = false) => w.put(m, new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, 0, sh);
   const so = (x, z, c, h = 6) => w.addSolid(x - c, x + c, z - c, z + c, h);
-  const free = (x, z, m = 45) => Math.abs(x) < 1540 && Math.abs(z) < 1540 && !(Math.abs(x) < 440 && (Math.abs(z) < 440 || z > 0)) && Math.abs(z + 700) > m && Math.abs(Math.abs(x) - 780) > m && Math.abs(z + 520) > 16 && Math.abs(x - 680) > 16 && Math.hypot(x, z + 1150) > 480;
+  const free = (x, z, m = 45) => Math.abs(x) < 2290 && Math.abs(z) < 2290 && !(Math.abs(x) < 440 && (Math.abs(z) < 440 || z > 0)) && Math.abs(z + 700) > m && Math.abs(Math.abs(x) - 780) > m && Math.abs(z + 520) > 16 && Math.abs(x - 680) > 16 && Math.hypot(x, z + 1150) > 480 && !(Math.abs(x) < 290 && Math.abs(Math.abs(z) - 970) < 290) && !(Math.abs(z) < 290 && Math.abs(Math.abs(x) - 970) < 290) && !(Math.abs(z) < 25 && Math.abs(x) < 840) && !(Math.abs(x) < 25 && Math.abs(z) < 840) && !(Math.abs(x - 1100) < 300 && Math.abs(z - 250) < 120);
 
   // Autoroutes : une est-ouest, deux nord-sud, raccordées à la ville par la route plein est
   const hw = (alongX, c, lo, hi) => {
@@ -24,14 +24,14 @@ export function buildCountry2(w, { mat, rnd }) {
     for (let u = lo + 60; u < hi; u += 110) for (const v of [-13, 13]) { const [px, pz] = at(u, c + v); C(dark, .13, .18, 8, px, 4, pz); B(lampM, .9, .25, .5, px, 8.1, pz); }
     roads.push(alongX ? [lo, c, hi, c, 22] : [c, lo, c, hi, 22]);
   };
-  hw(true, -700, -1580, 1580); hw(false, 780, -1580, 1580); hw(false, -780, -1580, 1580);
+  hw(true, -700, -2330, 2330); hw(false, 780, -2330, 2330); hw(false, -780, -2330, 2330);
   B(asphalt, 80, .05, 14, 740, .04, 0); roads.push([700, 0, 780, 0, 14]);
   out.landmarks.push({ name: 'Autoroute', x: 780, z: -300 });
 
   // Stations-service
   const gasTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#c0392b'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = 'bold 36px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TALCO GAS', 128, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const gasM = new THREE.MeshStandardMaterial({ map: gasTex, emissiveMap: gasTex, emissive: 0xffffff, emissiveIntensity: .6 });
-  for (const [x, z] of [[780 + 40, -200], [780 - 40, 400], [-780 - 40, -300], [-780 + 40, 500], [300, -700 - 40], [-300, -700 + 40]]) {
+  for (const [x, z] of [[780 + 40, -200], [780 - 40, 400], [-780 - 40, -300], [-780 + 40, 500], [300, -700 - 40], [-300, -700 + 40], [780 + 40, -1700], [-780 - 40, 1700], [1700, -700 - 40], [-1700, -700 + 40], [780 - 40, 1500], [-780 + 40, -1300]]) {
     B(white, 18, .5, 12, x, 6.3, z, 0, true); B(gasM, 18, 1.2, .3, x, 7.2, z + 6.1);
     for (const sx of [-7, 7]) { B(mat(0xc0392b), .6, 6, .6, x + sx, 3, z); so(x + sx, z, .5, 6); B(dark, .9, 1.6, .5, x + sx * .45, .8, z - 2); }
     B(mat(0xe6dccb), 9, 4, 6, x, 2, z - 12, 0, true); so(x, z - 12, 5, 4);
@@ -41,7 +41,7 @@ export function buildCountry2(w, { mat, rnd }) {
   // Lacs (avec rives de sable)
   const water = new THREE.MeshStandardMaterial({ color: 0x1f7aa8, roughness: .05, metalness: .6 }), sand = new THREE.MeshStandardMaterial({ color: 0xdcc794, roughness: 1 });
   (w.lakes ||= []);
-  for (const [x, z, r] of [[-1000, 600, 120], [1100, 700, 90], [950, -950, 90]]) {
+  for (const [x, z, r] of [[-1000, 600, 120], [1100, 700, 90], [950, -950, 90], [-1700, -1050, 130], [1650, -300, 140], [1450, 1150, 120], [-1550, 1100, 120], [300, -1950, 110]]) {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, .1, 40), sand); s.position.set(x, -.05, z); S.add(s);
     const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .1, 40), water); d.position.set(x, -.02, z); S.add(d);
     for (const [hx, hz] of [[.95, .3], [.3, .95], [.7, .7]]) w.addSolid(x - r * hx, x + r * hx, z - r * hz, z + r * hz, 1.5);
@@ -103,13 +103,16 @@ export function buildCountry2(w, { mat, rnd }) {
     if (!LOW) { const [x, z] = T(-70, 4); const car = new Car(S, 'citadine', x, z, Math.atan2(ca, -sa), carColors[Math.floor(rnd() * 5)]); car.sync(0); }
     out.landmarks.push({ name, x: cx, z: cz });
   };
+  // v40 : villes de la périphérie
+  const OUTER = [[-1900, -1750, .5, 'Tour-Haute'], [-1900, 450, .3, 'Rochefort'], [-1900, 1500, .9, 'Port-Sud'], [1900, -1750, 1.3, 'Cap-Est'], [1900, 600, 1.0, 'Clairval'], [1900, 1600, .4, 'Sablon'], [-600, -1950, .8, 'Mont-Clair'], [1000, 1950, .7, 'Haute-Plaine']];
+  const nearTown2 = (x, z, m) => OUTER.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < m);
   const TOWNS = [[-1250, -1150, .3], [-1200, -400, 1], [-1250, 1000, .7], [-960, -1280, 1.2], [560, -1250, .5], [1250, -1150, 1.4], [1300, -250, .2], [1280, 1150, .9], [-1000, 1350, 1.1], [960, 1400, .6], [-1200, 150, 1.3]].map(t => [t[0], t[1]]);
-  [[-1250, -1150, .3, 'Port-Vieux'], [-1200, -400, 1.0, 'Val-Clair'], [-1250, 1000, .7, 'Les Pins'], [-960, -1280, 1.2, 'Haut-Talco'], [560, -1250, .5, 'Saint-Roch'], [1250, -1150, 1.4, 'Monterra'], [1300, -250, .2, 'Belmont'], [1280, 1150, .9, 'Rive-Sud'], [-1000, 1350, 1.1, 'Castel'], [960, 1400, .6, 'Fontaine'], [-1200, 150, 1.3, 'Champvert']].forEach(([x, z, a, n]) => town(x, z, a, n));
+  [[-1250, -1150, .3, 'Port-Vieux'], [-1200, -400, 1.0, 'Val-Clair'], [-1250, 1000, .7, 'Les Pins'], [-960, -1280, 1.2, 'Haut-Talco'], [560, -1250, .5, 'Saint-Roch'], [1250, -1150, 1.4, 'Monterra'], [1300, -250, .2, 'Belmont'], [1280, 1150, .9, 'Rive-Sud'], [-1000, 1350, 1.1, 'Castel'], [960, 1400, .6, 'Fontaine'], [-1200, 150, 1.3, 'Champvert']].concat(OUTER).forEach(([x, z, a, n]) => town(x, z, a, n));
 
   // Fermes (grange, silo, bottes de foin, champ)
   const red = mat(0xa5372b), hay = mat(0xd9b84a);
-  for (let n = 0, f = 0; f < 14 && n < 200; n++) {
-    const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!free(x, z, 70) || w.lakes.some(([lx, lz, r]) => Math.hypot(lx - x, lz - z) < r + 80)) continue; f++;
+  for (let n = 0, f = 0; f < 32 && n < 900; n++) {
+    const x = rr(-2250, 2250), z = rr(-2250, 2250); if (!free(x, z, 70) || nearTown2(x, z, 230) || w.lakes.some(([lx, lz, r]) => Math.hypot(lx - x, lz - z) < r + 80)) continue; f++;
     const a = rr(0, PI); B(mat(0xb59a3b), 70, .05, 50, x, .02, z, a);
     const [bx, bz] = [x + 45 * Math.cos(a), z - 45 * Math.sin(a)];
     B(red, 14, 8, 9, bx, 4, bz, a, true); w.put(mat(0x3a2f2a), new THREE.CylinderGeometry(0, 8.5, 4, 4), bx, 10, bz, a + PI / 4, true); so(bx, bz, 8, 9);
@@ -119,8 +122,8 @@ export function buildCountry2(w, { mat, rnd }) {
 
   // Éoliennes (pales animées)
   w.tickers ||= [];
-  for (let n = 0, k = 0; k < 10 && n < 200; n++) {
-    const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!free(x, z, 60)) continue; k++;
+  for (let n = 0, k = 0; k < 26 && n < 900; n++) {
+    const x = rr(-2250, 2250), z = rr(-2250, 2250); if (!free(x, z, 60) || nearTown2(x, z, 230)) continue; k++;
     C(mat(0xf2f2f2), .8, 1.6, 40, x, 20, z, 10, true); so(x, z, 1.6, 40);
     const g = new THREE.Group(); g.position.set(x, 41, z + 1.5); g.rotation.y = rr(0, PI);
     const hub = new THREE.Group(); g.add(hub);
@@ -152,7 +155,7 @@ export function buildCountry2(w, { mat, rnd }) {
     w.addSolid(x - .45, x + .45, z - .45, z + .45, 3);
   };
   const lakeNear = (x, z, m = 30) => w.lakes.some(([lx, lz, r]) => Math.hypot(lx - x, lz - z) < r * 1.2 + m);
-  for (const [cx, cz, r] of [[-620, -250, 160], [620, -280, 150], [-620, 540, 170], [640, 640, 170], [-1000, -850, 170], [1000, -850, 170], [-900, -150, 120]]) {
+  for (const [cx, cz, r] of [[-620, -250, 160], [620, -280, 150], [-620, 540, 170], [640, 640, 170], [-1000, -850, 170], [1000, -850, 170], [-900, -150, 120], [-1500, -1650, 200], [1500, -1500, 200], [-1450, 1600, 200], [1450, 1750, 200], [-1700, -250, 180], [1700, 100, 180], [600, -1850, 190], [-1150, 1850, 170]]) {
     for (let n = 0; n < (LOW ? 90 : 230); n++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * r, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (free(x, z, 45) && !lakeNear(x, z)) tree(x, 0, z, rnd() < .45); }
     out.landmarks.push({ name: 'Forêt', x: cx, z: cz });
   }
@@ -220,15 +223,15 @@ export function buildCountry2(w, { mat, rnd }) {
   };
   for (const ln of lines) {
     const dimv = (l, t) => ln.alongX ? [l, t] : [t, l], at = (u, v) => ln.alongX ? [u, v] : [v, u];
-    { const [sx, sz] = dimv(3300, 5.6), [px, pz] = at(0, ln.c); B(gravel, sx, .16, sz, px, .08, pz); }
-    for (const v of [-.72, .72]) { const [sx, sz] = dimv(3300, .14), [px, pz] = at(0, ln.c + v); B(steel, sx, .2, sz, px, .26, pz); }
-    for (let u = -1600; u < 1600; u += 3) { const [sx, sz] = dimv(.45, 2.7), [px, pz] = at(u, ln.c); B(tie, sx, .12, sz, px, .2, pz); }
-    w.rails.push(ln.alongX ? [-1600, ln.c, 1600, ln.c] : [ln.c, -1600, ln.c, 1600]); trains.push(makeTrain(ln), makeTrain(ln));
+    { const [sx, sz] = dimv(4800, 5.6), [px, pz] = at(0, ln.c); B(gravel, sx, .16, sz, px, .08, pz); }
+    for (const v of [-.72, .72]) { const [sx, sz] = dimv(4800, .14), [px, pz] = at(0, ln.c + v); B(steel, sx, .2, sz, px, .26, pz); }
+    for (let u = -2400; u < 2400; u += 3) { const [sx, sz] = dimv(.45, 2.7), [px, pz] = at(u, ln.c); B(tie, sx, .12, sz, px, .2, pz); }
+    w.rails.push(ln.alongX ? [-2400, ln.c, 2400, ln.c] : [ln.c, -2400, ln.c, 2400]); trains.push(makeTrain(ln), makeTrain(ln));
   }
   w.tickers.push(dt => {
     for (const t of trains) {
-      if (t.wait > 0) { t.wait -= dt; t.on = false; t.g.visible = false; if (t.wait <= 0) { t.dir = rnd() < .5 ? 1 : -1; t.pos = -t.dir * 1700; t.speed = rr(32, 46); } continue; }
-      t.on = true; t.g.visible = true; t.pos += t.dir * t.speed * dt; if (Math.abs(t.pos) > 1760) { t.wait = rr(10, 45); continue; }
+      if (t.wait > 0) { t.wait -= dt; t.on = false; t.g.visible = false; if (t.wait <= 0) { t.dir = rnd() < .5 ? 1 : -1; t.pos = -t.dir * 2500; t.speed = rr(32, 46); } continue; }
+      t.on = true; t.g.visible = true; t.pos += t.dir * t.speed * dt; if (Math.abs(t.pos) > 2560) { t.wait = rr(10, 45); continue; }
       if (t.ln.alongX) { t.g.position.set(t.pos, .3, t.ln.c); t.g.rotation.y = t.dir > 0 ? PI / 2 : -PI / 2; } else { t.g.position.set(t.ln.c, .3, t.pos); t.g.rotation.y = t.dir > 0 ? 0 : PI; }
     }
   });
@@ -264,14 +267,15 @@ export function buildCountry2(w, { mat, rnd }) {
     link(ex[0], ex[1], x, z);
     const cands = [[Math.abs(x - 780), [780, z]], [Math.abs(x + 780), [-780, z]], [Math.abs(z + 700), [x, -700]]].sort((a, b) => a[0] - b[0])[0][1]; link(x, z, cands[0], cands[1], 9);
   }
+  for (const [x, z] of OUTER) { const c = [[Math.abs(x - 780), [780, z]], [Math.abs(x + 780), [-780, z]], [Math.abs(z + 700), [x, -700]]].sort((a, b) => a[0] - b[0])[0][1]; link(x, z, c[0], c[1], 9); }
   link(0, -334, 0, -714); link(334, 0, 740, 0);
   for (const a of [-3, -1, 2, 4]) link(334, a * 64, 334 + 120, a * 64 + 160 * (a % 2 ? 1 : -1), 9);
 
   // ---------- Hameaux le long des routes principales ----------
   {
     const walls2 = [mat(0xe8dcc4), mat(0xd9a77f), mat(0xc9d3dd), mat(0xe6c7a1)], roofs2 = [mat(0xa4452f), mat(0x7a3b2c), mat(0x555b66)], M = w.mountain;
-    const okSpot = (x, z) => !(Math.abs(x) < 450 && Math.abs(z) < 450) && Math.abs(x) < 1540 && Math.abs(z) < 1540 && !(w.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r + 25)
-      && !(M && Math.hypot(x - M.x, z - M.z) < M.R * 1.08) && !TOWNS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 170) && Math.abs(Math.abs(x) - 780) > 30 && Math.abs(z + 700) > 30;
+    const okSpot = (x, z) => !(Math.abs(x) < 450 && Math.abs(z) < 450) && Math.abs(x) < 2290 && Math.abs(z) < 2290 && !(w.lakes || []).some(([lx, lz, r]) => Math.hypot(x - lx, z - lz) < r + 25)
+      && !(M && Math.hypot(x - M.x, z - M.z) < M.R * 1.08) && !TOWNS.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 170) && !nearTown2(x, z, 170) && Math.abs(Math.abs(x) - 780) > 30 && Math.abs(z + 700) > 30;
     let used = 0;
     for (const [x0, z0, x1, z1, wd] of [...roads]) {
       if (wd < 9 || wd > 11 || used > 60) continue; const len = Math.hypot(x1 - x0, z1 - z0); if (len < 40 || rnd() > .16) continue;

@@ -967,6 +967,7 @@ function frame() {
   const focus = G.mode === 'menu' ? { x: 0, z: 0 } : (vehicle || player);
   if (G.mode !== 'pause') { world.update(dt, focus); if (world.thunderPulse) sound.thunder(); visualUpgrade.update(dt); particles.update(dt); beacon.rotation.y += dt; ring.scale.setScalar(1 + Math.sin(performance.now() / 200) * .08); }
   updateCamera(dt);
+  Car.lodX = camera.position.x; Car.lodZ = camera.position.z;
   if (G.mode !== 'menu') { updateHud(); if ((mapTimer -= dt) <= 0) { drawMap(); mapTimer = LOW ? .12 : .05; } }
   const speed = Math.abs(vehicle?.speed || 0);
   sound.update({ rpm: vehicle?.rpm ?? 0, driving: !!vehicle, skid: vehicle?.drift && speed > 5, sirenDist: G.wanted ? (G.sirenDist ?? 999) : 999, rain: world.rain, storm: world.weather === 'storm', paused: G.mode !== 'play', craft: craftKind(), craftSpeed: craftSpeed(), trainDist: trainDistance() });

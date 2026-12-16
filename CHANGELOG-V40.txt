@@ -1,0 +1,24 @@
+GTA TALCO — VERSION 40
+CARTE AGRANDIE, JEU PLUS FLUIDE (le rendu n'est pas modifié)
+
+CARTE AGRANDIE
+- Limite du monde portée de 1 550 m à 2 350 m (environ 2,3 fois plus de surface), sol et mer prolongés.
+- Autoroutes et voies ferrées prolongées jusqu'aux nouveaux bords ; 6 stations-service en plus.
+- 8 nouvelles villes en périphérie : Tour-Haute, Rochefort, Port-Sud, Cap-Est, Clairval, Sablon, Mont-Clair, Haute-Plaine (reliées aux autoroutes, avec église, mairie, place et marché).
+- 5 nouveaux lacs, 8 nouvelles forêts, 8 nouveaux champs, plus de fermes (14 → 32) et d'éoliennes (10 → 26), lignes électriques et haies prolongées.
+- Les forêts, fermes et éoliennes ne sont plus placées sur les districts, les ponts ni la piste de l'aéroport.
+- La grande carte et la mini-carte couvrent automatiquement tout le territoire.
+
+FLUIDITÉ
+- 20 lumières ponctuelles invisibles retirées (chaque matériau était calculé avec 23 lumières au lieu de 3).
+- Districts, mobilier urbain et détails des voitures fusionnés par matériau (js/batch.js) : environ 14 200 objets → 8 000, appels de dessin par image divisés par près de deux.
+- Détails de roues (disque, étrier, boulons) dessinés seulement à moins de 50 m de la caméra et partagés entre véhicules.
+- La campagne est découpée en carrés de 400 m ; ceux qui sont entièrement dans le brouillard ne sont pas dessinés.
+
+CORRECTIONS (voir aussi CHANGELOG-V39.txt)
+- Touche T : plus de conflit entre changer de héros et la météo.
+- Plus de bâtiments sur les autoroutes, la pente du Mont Talco ni les pistes de l'aéroport (le district industriel n'a donc plus d'usines : il est sous la montagne).
+- Panneaux de district : plus de dalles géantes.
+- Cache hors ligne complété ; version 40.
+
+SONS SYNTHÉTISÉS : voir CHANGELOG-V39.txt (explosions, poings, nage, nitro, moteurs d'avion/hélicoptère/bateau, trains, jingle de mission…).

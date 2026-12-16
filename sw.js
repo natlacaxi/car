@@ -1,5 +1,5 @@
 // Réseau d'abord (le jeu est toujours à jour), copie locale si la connexion manque ou traîne
-const VERSION = 'talco-city-v39';
+const VERSION = 'talco-city-v40';
 // Les musiques sont téléchargées avec le jeu (cache séparé qui survit aux mises à jour) : le jeu et la radio marchent hors ligne
 const MUSIC_CACHE = 'talco-music';
 const MUSIC = ['flowers', 'lunch', 'rhyno'].map(n => `https://natlacaxi.github.io/car/music-${n}.m4a`);
@@ -36,6 +36,7 @@ const FILES = [
   './js/airport.js',
   './js/craft2.js',
   './js/continents.js',
+  './js/batch.js',
   './js/environment.js',
   './vendor/three.module.js',
   './vendor/addons/postprocessing/Pass.js',
