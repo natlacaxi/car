@@ -263,7 +263,7 @@ export function createExtras({ scene, world, particles, sound, G, save, persist,
     if (near()) { setWanted(5); state.flying = true; P().group.visible = false; state.alt = ROOF; state.sp = 0; state.hd = 0; toast('🚁 Maj = descendre · Espace = monter · ZQSD = piloter'); return true; }
     return false;
   };
-  state.prompt = () => state.flying ? 'E · Atterrir' : V.prompt() || near() ? 'E · Piloter l’hélicoptère' : '';
+  state.prompt = () => state.flying ? 'E · Atterrir' : V.prompt() || (near() ? 'E · Piloter l’hélicoptère' : '');   // v41 : l'invite des commerces ne devient plus « Piloter l'hélicoptère »
   state.fly = (dt, ctl) => {
     const h = state.heli; state.hd -= ctl.x * 1.6 * dt; state.sp += (ctl.y * 45 - state.sp) * Math.min(1, dt * 1.2);
     state.alt = Math.max(state.groundAt(h.position) + .2, state.alt + ((ctl.brake ? 14 : 0) - (ctl.boost ? 14 : 0)) * dt);

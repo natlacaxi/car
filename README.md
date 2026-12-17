@@ -1,5 +1,5 @@
-## GTA Talco V40 — carte agrandie, fluidité, corrections et sons d'effets
-Voir CHANGELOG-V40.txt (et CHANGELOG-V39.txt). Les 3 archives forment un seul jeu : extraire dans le même dossier.
+## GTA Talco V41 — hors ligne garanti, Tasty-Crousty, carte agrandie, fluidité
+Ouvre GTA-Talco-HorsLigne.html (un seul fichier, sans réseau) ou index.html. Voir CHANGELOG-V41.txt, CHANGELOG-V40.txt et CHANGELOG-V39.txt. Les 3 archives forment un seul jeu : extraire dans le même dossier.
 
 ## GTA Talco V32 — environnement et campagne
 

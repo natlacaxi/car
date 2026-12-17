@@ -5,7 +5,9 @@ import * as THREE from '../vendor/three.module.js';
 import { LOW, TABLET, ULTRA } from './quality.js';
 
 // 2k sur ordinateur, 1k sur tablette, 512 sur téléphone
-export const TIER = LOW ? '512' : (ULTRA || !TABLET) ? '2k' : '1k';
+// Version « hors ligne / fichier local » : les textures 512 sont embarquées dans dist/textures512.js (window.TALCO_TEX)
+const EMBED = typeof window !== 'undefined' && window.TALCO_TEX;
+export const TIER = EMBED ? '512' : LOW ? '512' : (ULTRA || !TABLET) ? '2k' : '1k';
 const ORM_TIER = TIER === '2k' ? '1k' : TIER;      // AO / rugosité : une taille de moins (basses fréquences)
 const loader = new THREE.TextureLoader();
 let aniso = 16;
@@ -13,7 +15,7 @@ export const setAnisotropy = v => { aniso = v; };
 
 function load(file, srgb, like) {
   return new Promise(resolve => {
-    loader.load(`assets/textures/${file}`, t => {
+    loader.load((EMBED && EMBED[file]) || `assets/textures/${file}`, t => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;

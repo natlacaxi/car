@@ -179,4 +179,10 @@ LEVELS.push(
     steps: [{ type: 'goto', points: [P(2, 2)], car: true, stop: true, text: 'Contrôle 1 : arrête-toi sur place' }, { type: 'goto', points: [P(-2, 2)], car: true, stop: true, text: 'Contrôle 2 : arrête-toi sur place' }, { type: 'catch', model: 'muscle', color: 0x111111, speed: 19, text: 'Poursuis et éperonne le suspect' }, { type: 'goto', points: [COMM], car: true, stop: true, text: 'Retourne au commissariat' }] },
 );
 
+// v41 : missions Tasty-Crousty et tournée des villes (ajoutées à la fin : la progression enregistrée reste valide)
+LEVELS.push({ nom: 'Livraison Tasty-Crousty', desc: 'Livre cinq commandes chaudes avant qu’elles refroidissent.', heure: 12, reward: 650, time: 140, par: 85, inCar: true, car: 'van',
+    steps: [{ type: 'goto', points: [P(1, 1), P(-1, 2), P(-3, 0), P(-2, -2), P(2, -3)], car: true, stop: true, text: 'Livre la commande à l’adresse indiquée' }] },
+  { nom: 'Tournée des villes', desc: 'Dépose des colis dans cinq villes éloignées : prends les autoroutes, la route est longue.', heure: 9, reward: 3200, time: 900, par: 600, inCar: true, car: 'pickup',
+    steps: [{ type: 'goto', points: [{ x: -690, z: -1950 }, { x: 900, z: 1950 }, { x: 1800, z: 1600 }, { x: 1800, z: 600 }, { x: 1900, z: -1650 }], car: true, stop: true, text: 'Prochaine ville : suis la balise' }] }
+);
 LEVELS.forEach((level, i) => { [level.hero, level.story] = STORY[i] ?? [0, []]; });
